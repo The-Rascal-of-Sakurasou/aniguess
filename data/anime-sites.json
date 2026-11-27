@@ -1,7 +1,7 @@
 {
   "generatedAt": "2026-11-27T13:24:45.268321+00:00",
-  "source": "Wikidata P856; URL reachability checked by GitHub Actions",
-  "count": 9,
+  "source": "Wikidata P856; anime title and destination manually checked",
+  "count": 6,
   "items": [
     {
       "id": "Q21236248",
@@ -10,16 +10,8 @@
       "source": "Wikidata",
       "sourceProperty": "P856",
       "reachable": true,
-      "httpStatus": 200
-    },
-    {
-      "id": "Q1048778",
-      "title": "こわれかけのオルゴール",
-      "url": "https://flowerorgel.net/",
-      "source": "Wikidata",
-      "sourceProperty": "P856",
-      "reachable": true,
-      "httpStatus": 200
+      "httpStatus": 200,
+      "reviewStatus": "manually_verified"
     },
     {
       "id": "Q56350050",
@@ -28,7 +20,8 @@
       "source": "Wikidata",
       "sourceProperty": "P856",
       "reachable": true,
-      "httpStatus": 200
+      "httpStatus": 200,
+      "reviewStatus": "manually_verified"
     },
     {
       "id": "Q140600982",
@@ -37,7 +30,8 @@
       "source": "Wikidata",
       "sourceProperty": "P856",
       "reachable": true,
-      "httpStatus": 200
+      "httpStatus": 200,
+      "reviewStatus": "manually_verified"
     },
     {
       "id": "Q15733151",
@@ -46,16 +40,8 @@
       "source": "Wikidata",
       "sourceProperty": "P856",
       "reachable": true,
-      "httpStatus": 200
-    },
-    {
-      "id": "Q15267922",
-      "title": "チェインクロニクル",
-      "url": "https://chronicle.sega-net.com/",
-      "source": "Wikidata",
-      "sourceProperty": "P856",
-      "reachable": true,
-      "httpStatus": 200
+      "httpStatus": 200,
+      "reviewStatus": "manually_verified"
     },
     {
       "id": "Q110796553",
@@ -64,16 +50,8 @@
       "source": "Wikidata",
       "sourceProperty": "P856",
       "reachable": true,
-      "httpStatus": 200
-    },
-    {
-      "id": "Q17213186",
-      "title": "太陽の法",
-      "url": "https://www.irhpress.co.jp/products/detail.php?product_id=153",
-      "source": "Wikidata",
-      "sourceProperty": "P856",
-      "reachable": true,
-      "httpStatus": 200
+      "httpStatus": 200,
+      "reviewStatus": "manually_verified"
     },
     {
       "id": "Q22129016",
@@ -82,7 +60,8 @@
       "source": "Wikidata",
       "sourceProperty": "P856",
       "reachable": true,
-      "httpStatus": 200
+      "httpStatus": 200,
+      "reviewStatus": "manually_verified"
     }
   ]
 }
