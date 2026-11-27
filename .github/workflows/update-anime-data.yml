@@ -14,8 +14,8 @@ permissions:
   contents: write
 
 concurrency:
-  group: update-anime-data-v3
-  queue: max
+  group: update-anime-data-v4
+  cancel-in-progress: true
 
 jobs:
   update:
