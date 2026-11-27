@@ -1,7 +1,7 @@
 {
   "generatedAt": "2026-11-27T13:24:45.268321+00:00",
   "source": "Wikidata P856; URL reachability checked by GitHub Actions",
-  "count": 10,
+  "count": 9,
   "items": [
     {
       "id": "Q21236248",
@@ -70,15 +70,6 @@
       "id": "Q17213186",
       "title": "太陽の法",
       "url": "https://www.irhpress.co.jp/products/detail.php?product_id=153",
-      "source": "Wikidata",
-      "sourceProperty": "P856",
-      "reachable": true,
-      "httpStatus": 200
-    },
-    {
-      "id": "Q4037195",
-      "title": "妖獣教室",
-      "url": "http://www.urotsukidoji.jp/",
       "source": "Wikidata",
       "sourceProperty": "P856",
       "reachable": true,
