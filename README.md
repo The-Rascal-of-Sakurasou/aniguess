@@ -1,27 +1,26 @@
 # Anime Random Draw
 
-AniListに登録されたアニメ作品から、公式サイトとして登録されたリンクをランダムに1件選び、転送するサービスです。
+アニメ作品の公式サイトをランダムに選ぶサービスです。現在はAniList APIの利用条件を確認するため、ランダム転送機能を一時停止しています。
 
-## 仕組み
+## 現在の状態
 
-- GitHub Pagesで公開する静的サイトです。
-- GitHub ActionsがAniList GraphQL APIからアニメ作品を取得します。
-- AniListの作品形式がアニメである作品だけを対象にします。
-- AniListの外部リンクのうち、種別が `OFFICIAL` のリンクだけを抽選対象にします。
-- 抽選対象がない場合は、転送せず案内文を表示します。
+- GitHub Pagesで案内ページを公開しています。
+- AniList APIからの一括取得・大量収集は行いません。
+- AniList APIのデータをカタログとして恒久保存・バックアップする方式は採用しません。
+- 利用再開は、AniListの規約に適合する方法を確認してから判断します。
 
-## データ
+## データ方針
 
-- `data/anime-candidates.json`: AniListから取得した候補作品カタログ。目標は10,000作品です。
-- `data/anime-sites.json`: AniListで公式サイトリンク（`OFFICIAL`）として登録されているリンクの抽選用データです。
-- 作品ID・タイトル・公式サイトURLの出典はAniList GraphQL APIに統一します。
-- Wikidataなど、別の作品情報APIは使用しません。
-- 10,000件に届かない場合も、取得できた実数を記録し、水増ししません。
+- データソースの候補はAniListのみです。
+- 日本語タイトルの作品に限定する方針は維持します。
+- Wikidataなど、別の作品情報APIは追加しません。
+- AniList APIの利用規約で禁止されている大量収集やデータ保存は行いません。
 
-## 更新
+## 公式情報
 
-GitHubの **Actions → Import AniList anime candidates → Run workflow** から手動実行できます。取得処理の変更時にも実行されます。
+- [AniList API Terms of Use](https://docs.anilist.co/guide/terms-of-use)
+- [AniList API Rate Limiting](https://docs.anilist.co/guide/rate-limiting)
 
 ## 技術構成
 
-GitHub Pages / GitHub Actions / Python / AniList GraphQL API
+GitHub Pages / HTML / CSS / JavaScript
