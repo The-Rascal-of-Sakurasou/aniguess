@@ -21,7 +21,7 @@
       const data = await response.json();
       const items = (Array.isArray(data) ? data : data.items || [])
         .filter(item => item && typeof item.url === "string" &&
-          /^https?:\/\//i.test(item.url) && item.verified === true);
+          /^https?:\/\//i.test(item.url) && item.reachable === true);
 
       const selected = chooseRandom(items);
       if (!selected) {
