@@ -2,6 +2,11 @@ name: Update anime official websites
 
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - 'scripts/update_anime_data.py'
+      - '.github/workflows/update-anime-data.yml'
+      - 'requirements.txt'
   schedule:
     - cron: "23 18 * * 0"
 
