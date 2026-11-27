@@ -1,4 +1,4 @@
-name: Import AniList anime candidates
+name: Import AniList Japanese-title anime
 
 on:
   workflow_dispatch:
@@ -12,7 +12,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: anilist-candidate-import
+  group: anilist-japanese-anime-import
   cancel-in-progress: true
 
 jobs:
@@ -33,18 +33,18 @@ jobs:
       - name: Install dependencies
         run: python -m pip install -r requirements.txt
 
-      - name: Import candidate catalog
+      - name: Import Japanese-title anime from AniList
         run: python scripts/import_anilist_candidates.py
 
-      - name: Commit candidate catalog
+      - name: Commit AniList datasets
         run: |
-          if git diff --quiet -- data/anime-candidates.json; then
-            echo "Candidate catalog is unchanged."
-            exit 0
-          fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/anime-candidates.json
-          git commit -m "Import AniList anime candidate catalog"
+          git add data/anime-candidates.json data/anime-sites.json
+          if git diff --cached --quiet; then
+            echo "AniList datasets are unchanged."
+            exit 0
+          fi
+          git commit -m "Refresh Japanese-title anime from AniList"
           git pull --rebase -X theirs origin main
           git push
