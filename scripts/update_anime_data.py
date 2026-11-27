@@ -19,8 +19,8 @@ import requests
 
 ENDPOINT = "https://query.wikidata.org/sparql"
 USER_AGENT = "AnimeRandomDraw/1.0 (GitHub Actions; public non-commercial project)"
-PAGE_SIZE = 1500
-MAX_PAGES = 4
+PAGE_SIZE = 50
+MAX_PAGES = 1
 MAX_WORKERS = 32
 TIMEOUT = 8
 SPARQL_TIMEOUT = 45
@@ -58,6 +58,14 @@ APPROVED_QIDS = {
 QUERY = """
 SELECT DISTINCT ?item ?itemLabel ?website WHERE {
   VALUES ?type { %s }
+  VALUES ?item {
+    wd:Q21236248
+    wd:Q56350050
+    wd:Q140600982
+    wd:Q15733151
+    wd:Q110796553
+    wd:Q22129016
+  }
   ?item wdt:P31 ?type ;
         wdt:P856 ?website ;
         rdfs:label ?itemLabel .
