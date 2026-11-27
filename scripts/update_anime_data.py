@@ -19,30 +19,49 @@ import requests
 
 ENDPOINT = "https://query.wikidata.org/sparql"
 USER_AGENT = "AnimeRandomDraw/1.0 (GitHub Actions; public non-commercial project)"
-PAGE_SIZE = 3000
-MAX_PAGES = 1
+PAGE_SIZE = 1500
+MAX_PAGES = 4
 MAX_WORKERS = 32
 TIMEOUT = 8
 OUTPUT = "data/anime-sites.json"
 
-# Keep the first catalog build query narrow and predictable. Q1107 is
-# Wikidata's anime class; expansion to additional subclasses can be added
-# after the first successful dataset build.
-PAGE_SIZE = 1500
-MAX_PAGES = 1
-MAX_WORKERS = 32
-TIMEOUT = 8
-OUTPUT = "data/anime-sites.json"
+# Anime-related Wikidata classes, queried directly to avoid expensive
+# transitive subclass traversal.
+ANIME_TYPES = """
+  wd:Q1107
+  wd:Q63952888
+  wd:Q20650540
+  wd:Q220898
+  wd:Q1047299
+  wd:Q11086742
+  wd:Q117717390
+  wd:Q117209498
+  wd:Q117467240
+  wd:Q113671041
+  wd:Q113687694
+  wd:Q29982285
+"""
+
+# Known adult-oriented entry found during the first data-quality review.
+EXCLUDED_QIDS = {"Q4037195"}
 
 QUERY = """
-SELECT ?item ?itemLabel ?website WHERE {
-  ?item wdt:P31 wd:Q1107 ;
+SELECT DISTINCT ?item ?itemLabel ?website WHERE {
+  VALUES ?type { %s }
+  ?item wdt:P31 ?type ;
         wdt:P856 ?website ;
         rdfs:label ?itemLabel .
   FILTER(LANG(?itemLabel) = "ja")
   FILTER(STRSTARTS(STR(?website), "https://") || STRSTARTS(STR(?website), "http://"))
+  FILTER NOT EXISTS {
+    ?item wdt:P136 ?genre .
+    ?genre rdfs:label ?genreLabel .
+    FILTER(LANG(?genreLabel) IN ("ja", "en"))
+    FILTER(REGEX(LCASE(STR(?genreLabel)), "hentai|porn|erotic|成人向け|アダルト|18禁"))
+  }
 }
 LIMIT %d
+OFFSET %d
 """
 session = requests.Session()
 session.headers.update({
@@ -52,7 +71,7 @@ session.headers.update({
 
 
 def query_page(offset: int) -> list[dict]:
-    params = {"query": QUERY % PAGE_SIZE, "format": "json"}
+    params = {"query": QUERY % (ANIME_TYPES, PAGE_SIZE, offset), "format": "json"}
     last_error = None
     for attempt in range(5):
         try:
@@ -118,7 +137,7 @@ def main() -> None:
             qid = item_uri.rsplit("/", 1)[-1]
             title = row["itemLabel"]["value"].strip()
             url = clean_url(row["website"]["value"])
-            if not qid or not re.fullmatch(r"Q[0-9]+", qid) or not title or not url:
+            if not qid or qid in EXCLUDED_QIDS or not re.fullmatch(r"Q[0-9]+", qid) or not title or not url:
                 continue
             candidates[qid] = {
                 "id": qid,
