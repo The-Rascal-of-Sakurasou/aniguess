@@ -5,26 +5,32 @@
 ## 仕組み
 
 - GitHub Pagesで静的ページを公開します。
-- ページを開くと、収録データから1作品をランダムに選び、公式サイトへ自動転送します。
-- 転送には `window.location.replace()` を使い、抽選ページをブラウザー履歴に残しにくくしています。
-- GitHub Actionsが週1回Wikidataの情報を取得し、公式サイトURLの到達確認後にデータを更新します。
+- ページを開くと、公式サイトの確認が完了した作品だけから1件を抽選し、自動転送します。
+- 転送には `window.location.replace()` を使います。
+- サーバーサイドのHTTP 302ではなく、ブラウザー側のJavaScriptによる転送です。
 
-## 公開設定
+## 10,000作品に向けたデータ構成
 
-GitHubの **Settings → Pages** で、Build and deployment を **Deploy from a branch**、Branch を **main**、Folder を **/(root)** に設定してください。
+データを次の2種類に分離しています。
+
+1. `data/anime-candidates.json`: AniListから取得する作品候補カタログ。目標は10,000作品です。候補作品や外部リンクは、公式サイトであることが確認された状態ではありません。
+2. `data/anime-sites.json`: 作品名とリンク先の公式性を個別に確認した作品だけを収録する抽選用データです。
+
+**候補カタログの外部リンクを、そのまま公式サイトとして抽選に使うことはありません。** 公式サイトと確認できたものだけ、`reviewStatus: "manually_verified"` として抽選対象にします。到達確認だけでは公式性の証明にならないためです。
 
 ## データ更新
 
-GitHubの **Actions → Update anime official websites → Run workflow** から手動実行できます。週次更新も設定済みです。
+- AniList候補カタログ: GitHubの **Actions → Import AniList anime candidates → Run workflow** から実行できます。スクリプトまたはワークフローの変更時にも実行されます。
+- 抽選用データ: `data/anime-sites.json` を、作品名とリンク先を確認したうえで更新します。
 
-## データの扱いと注意点
+## データの扱い
 
-- 作品候補はWikidataの「anime」分類と公式ウェブサイトプロパティ（P856）を基に取得します。
-- URLへのHTTP到達確認は行いますが、HTTP応答だけで運営主体や公式性を完全に証明することはできません。Wikidataの登録内容自体もコミュニティ編集です。
-- URLの応答拒否・タイムアウトなどにより、実際には閲覧可能なサイトが収録されない場合があります。
-- 作品名はWikidataに日本語ラベルがあるものを対象にします。
-- GitHub Pagesは静的ホスティングです。そのため本サービスはブラウザー側のJavaScriptで転送します。HTTP 302を返すサーバーサイド転送ではありません。
+- AniList APIは作品候補の収集に使用します。
+- AniListの外部リンクは作品に関連するリンクであり、すべてが公式サイトとは限りません。
+- 成人向けとして分類された候補は取得対象から除外します。
+- 作品候補が10,000件に達しない場合は、実際の取得件数を記録し、件数を水増ししません。
+- 抽選用データは候補カタログと独立しており、未確認リンクは転送先になりません。
 
 ## 技術構成
 
-GitHub Pages / GitHub Actions / Python / Wikidata SPARQL
+GitHub Pages / GitHub Actions / Python / AniList GraphQL API / Wikidata
