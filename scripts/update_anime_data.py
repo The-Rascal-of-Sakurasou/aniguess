@@ -55,6 +55,12 @@ SELECT DISTINCT ?item ?itemLabel ?website WHERE {
         rdfs:label ?itemLabel .
   FILTER(LANG(?itemLabel) = "ja")
   FILTER(STRSTARTS(STR(?website), "https://") || STRSTARTS(STR(?website), "http://"))
+  FILTER NOT EXISTS {
+    ?item wdt:P136 ?genre .
+    ?genre rdfs:label ?genreLabel .
+    FILTER(LANG(?genreLabel) IN ("ja", "en"))
+    FILTER(REGEX(LCASE(STR(?genreLabel)), "hentai|porn|erotic|adult|成人向け|アダルト|18禁"))
+  }
 }
 ORDER BY ?item
 LIMIT %d
