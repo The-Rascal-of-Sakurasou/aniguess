@@ -23,6 +23,8 @@ PAGE_SIZE = 1500
 MAX_PAGES = 4
 MAX_WORKERS = 32
 TIMEOUT = 8
+SPARQL_TIMEOUT = 45
+SPARQL_RETRIES = 2
 OUTPUT = "data/anime-sites.json"
 
 # Anime-related Wikidata classes, queried directly to avoid expensive
@@ -53,12 +55,6 @@ SELECT DISTINCT ?item ?itemLabel ?website WHERE {
         rdfs:label ?itemLabel .
   FILTER(LANG(?itemLabel) = "ja")
   FILTER(STRSTARTS(STR(?website), "https://") || STRSTARTS(STR(?website), "http://"))
-  FILTER NOT EXISTS {
-    ?item wdt:P136 ?genre .
-    ?genre rdfs:label ?genreLabel .
-    FILTER(LANG(?genreLabel) IN ("ja", "en"))
-    FILTER(REGEX(LCASE(STR(?genreLabel)), "hentai|porn|erotic|成人向け|アダルト|18禁"))
-  }
 }
 LIMIT %d
 OFFSET %d
@@ -73,16 +69,16 @@ session.headers.update({
 def query_page(offset: int) -> list[dict]:
     params = {"query": QUERY % (ANIME_TYPES, PAGE_SIZE, offset), "format": "json"}
     last_error = None
-    for attempt in range(5):
+    for attempt in range(SPARQL_RETRIES):
         try:
-            response = session.get(ENDPOINT, params=params, timeout=90)
+            response = session.get(ENDPOINT, params=params, timeout=SPARQL_TIMEOUT)
             if response.status_code in (429, 500, 502, 503, 504):
                 raise requests.HTTPError(f"SPARQL HTTP {response.status_code}")
             response.raise_for_status()
             return response.json()["results"]["bindings"]
         except Exception as exc:
             last_error = exc
-            time.sleep(min(2 ** attempt * 3, 45))
+            time.sleep(3 * (attempt + 1))
     raise RuntimeError(f"Wikidata query failed at offset {offset}: {last_error}")
 
 
