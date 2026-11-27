@@ -27,8 +27,11 @@
       if (!response.ok) throw new Error("データを取得できませんでした");
       const data = await response.json();
       const items = (Array.isArray(data) ? data : data.items || [])
-        .filter(item => item && typeof item.url === "string" &&
-          /^https?:\/\//i.test(item.url) && item.reachable === true);
+        .filter(item => item &&
+          item.reviewStatus === "manually_verified" &&
+          item.reachable === true &&
+          typeof item.url === "string" &&
+          /^https?:\/\//i.test(item.url));
 
       const selected = chooseRandom(items);
       if (!selected) {
@@ -36,7 +39,6 @@
         return;
       }
 
-      // replace() により、このページをブラウザー履歴に残さず転送する。
       window.location.replace(selected.url);
     } catch (error) {
       showUnavailable();
