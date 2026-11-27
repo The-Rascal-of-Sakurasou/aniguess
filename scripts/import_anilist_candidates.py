@@ -1,34 +1,30 @@
 #!/usr/bin/env python3
-"""Import a broad anime candidate catalog from AniList.
-
-These records are candidates only. AniList external links are not treated as
-proof of an official website and are never used by the random redirect.
-"""
+"""Import anime candidates and AniList-designated official links."""
 from __future__ import annotations
 
 import json
 import os
 import time
 from datetime import datetime, timezone
+from urllib.parse import urlparse
 
 import requests
 
 API_URL = "https://graphql.anilist.co"
 TARGET_COUNT = 10_000
 PER_PAGE = 50
-MAX_PAGES_PER_FORMAT = 100  # 5,000 entries per format partition
+MAX_PAGES_PER_FORMAT = 100
 REQUEST_INTERVAL = 1.1
-OUTPUT = "data/anime-candidates.json"
+CANDIDATES_OUTPUT = "data/anime-candidates.json"
+SITES_OUTPUT = "data/anime-sites.json"
 
-# Initial quotas spread the candidate set across anime formats.
 FORMAT_QUOTAS = {
     "TV": 4_500,
     "MOVIE": 1_500,
     "OVA": 1_200,
     "ONA": 1_200,
     "SPECIAL": 1_000,
-    "TV_SHORT": 400,
-    "MUSIC": 200,
+    "TV_SHORT": 600,
 }
 
 QUERY = """
@@ -50,13 +46,7 @@ query ($page: Int!, $formats: [MediaFormat!]) {
       startDate { year month day }
       siteUrl
       coverImage { medium }
-      externalLinks {
-        url
-        site
-        type
-        language
-        notes
-      }
+      externalLinks { url site type language notes }
     }
   }
 }
@@ -66,7 +56,7 @@ session = requests.Session()
 session.headers.update({
     "Content-Type": "application/json",
     "Accept": "application/json",
-    "User-Agent": "AnimeRandomDraw/1.0 (non-commercial anime catalog research)",
+    "User-Agent": "AnimeRandomDraw/1.0 (non-commercial project)",
 })
 
 
@@ -81,7 +71,7 @@ def request_page(page: int, media_format: str) -> dict:
             response = session.post(API_URL, json=payload, timeout=40)
             if response.status_code == 429 or response.status_code >= 500:
                 wait = min(60, 3 * (attempt + 1))
-                print(f"API HTTP {response.status_code}; retrying in {wait}s", flush=True)
+                print(f"AniList HTTP {response.status_code}; retry in {wait}s", flush=True)
                 time.sleep(wait)
                 continue
             response.raise_for_status()
@@ -105,9 +95,15 @@ def compact_link(link: dict) -> dict:
 
 
 def compact_media(media: dict) -> dict:
+    title = media.get("title") or {}
+    links = [
+        compact_link(link)
+        for link in (media.get("externalLinks") or [])
+        if link.get("url")
+    ]
     return {
         "id": media["id"],
-        "title": media.get("title") or {},
+        "title": title,
         "format": media.get("format"),
         "status": media.get("status"),
         "episodes": media.get("episodes"),
@@ -115,13 +111,39 @@ def compact_media(media: dict) -> dict:
         "startDate": media.get("startDate"),
         "aniListUrl": media.get("siteUrl"),
         "coverImage": (media.get("coverImage") or {}).get("medium"),
-        "externalLinks": [
-            compact_link(link) for link in (media.get("externalLinks") or [])
-            if link.get("url")
-        ],
+        "externalLinks": links,
         "source": "AniList",
-        "reviewStatus": "candidate_only",
     }
+
+
+def official_site_record(item: dict) -> dict | None:
+    links = [
+        link for link in item.get("externalLinks", [])
+        if (link.get("type") or "").upper() == "OFFICIAL"
+        and isinstance(link.get("url"), str)
+        and urlparse(link["url"]).scheme in ("https", "http")
+        and urlparse(link["url"]).netloc
+    ]
+    if not links:
+        return None
+    # Prefer a Japanese-language official link when AniList provides one.
+    links.sort(key=lambda link: 0 if (link.get("language") or "").lower() in ("japanese", "ja") else 1)
+    title = item.get("title") or {}
+    return {
+        "id": item["id"],
+        "title": title.get("native") or title.get("english") or title.get("romaji") or f"AniList ID {item['id']}",
+        "url": links[0]["url"],
+        "aniListUrl": item.get("aniListUrl"),
+        "source": "AniList GraphQL API",
+        "reviewStatus": "anilist_official",
+    }
+
+
+def write_json(path: str, data: dict) -> None:
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as file:
+        json.dump(data, file, ensure_ascii=False, separators=(",", ":"))
+        file.write("\n")
 
 
 def main() -> None:
@@ -149,21 +171,14 @@ def main() -> None:
 
         for media in result.get("media") or []:
             candidates.setdefault(media["id"], compact_media(media))
-        print(
-            f"{media_format}: page {state['page'] - 1}, "
-            f"catalog candidates {len(candidates)}",
-            flush=True,
-        )
+        print(f"{media_format}: page {state['page'] - 1}; candidates {len(candidates)}", flush=True)
         return True
 
-    # First pass: meet per-format quotas where enough entries exist.
     for media_format, quota in FORMAT_QUOTAS.items():
         while sum(1 for item in candidates.values() if item["format"] == media_format) < quota:
             if len(candidates) >= TARGET_COUNT or not fetch_one(media_format):
                 break
 
-    # Second pass: use remaining formats to reach 10,000 if a quota could not
-    # be filled (for example, a smaller format has fewer catalog entries).
     formats = list(FORMAT_QUOTAS)
     while len(candidates) < TARGET_COUNT:
         progressed = False
@@ -177,32 +192,38 @@ def main() -> None:
 
     ordered = sorted(
         candidates.values(),
-        key=lambda item: (
-            -(item.get("seasonYear") or 0),
-            item["format"] or "",
-            item["id"],
-        ),
+        key=lambda item: (-(item.get("seasonYear") or 0), item["format"] or "", item["id"]),
     )[:TARGET_COUNT]
 
-    output = {
-        "generatedAt": datetime.now(timezone.utc).isoformat(),
+    official_sites = []
+    seen_urls = set()
+    for item in ordered:
+        record = official_site_record(item)
+        if not record:
+            continue
+        normalized = record["url"].rstrip("/").lower()
+        if normalized in seen_urls:
+            continue
+        seen_urls.add(normalized)
+        official_sites.append(record)
+
+    generated_at = datetime.now(timezone.utc).isoformat()
+    write_json(CANDIDATES_OUTPUT, {
+        "generatedAt": generated_at,
         "source": "AniList GraphQL API",
         "targetCount": TARGET_COUNT,
         "count": len(ordered),
         "reachedTarget": len(ordered) >= TARGET_COUNT,
         "formatQuotas": FORMAT_QUOTAS,
-        "notice": (
-            "Candidate catalog only. AniList external links are leads, not "
-            "proof of official ownership. Only manually verified records in "
-            "anime-sites.json can be selected for redirection."
-        ),
         "items": ordered,
-    }
-    os.makedirs(os.path.dirname(OUTPUT), exist_ok=True)
-    with open(OUTPUT, "w", encoding="utf-8") as file:
-        json.dump(output, file, ensure_ascii=False, separators=(",", ":"))
-        file.write("\n")
-    print(f"Saved {len(ordered)} anime candidates to {OUTPUT}", flush=True)
+    })
+    write_json(SITES_OUTPUT, {
+        "generatedAt": generated_at,
+        "source": "AniList GraphQL API; externalLinks type OFFICIAL",
+        "count": len(official_sites),
+        "items": official_sites,
+    })
+    print(f"Saved {len(ordered)} anime candidates and {len(official_sites)} AniList official links.", flush=True)
 
 
 if __name__ == "__main__":
