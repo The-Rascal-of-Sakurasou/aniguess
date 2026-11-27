@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Import anime candidates and AniList-designated official links."""
+"""Import anime with Japanese native titles using AniList GraphQL only."""
 from __future__ import annotations
 
 import json
 import os
+import re
 import time
 from datetime import datetime, timezone
 from urllib.parse import urlparse
@@ -12,7 +13,6 @@ import requests
 
 API_URL = "https://graphql.anilist.co"
 TARGET_COUNT = 10_000
-PER_PAGE = 50
 MAX_PAGES_PER_FORMAT = 100
 REQUEST_INTERVAL = 1.1
 CANDIDATES_OUTPUT = "data/anime-candidates.json"
@@ -27,6 +27,12 @@ FORMAT_QUOTAS = {
     "TV_SHORT": 600,
 }
 
+# Japanese kana are strong evidence that AniList's native title is Japanese.
+# Kanji-only titles are accepted only for Japanese-origin anime, avoiding
+# accidental inclusion of Chinese-only native titles.
+JAPANESE_KANA = re.compile(r"[\u3040-\u309F\u30A0-\u30FF]")
+CJK_IDEOGRAPHS = re.compile(r"[\u3400-\u4DBF\u4E00-\u9FFF]")
+
 QUERY = """
 query ($page: Int!, $formats: [MediaFormat!]) {
   Page(page: $page, perPage: 50) {
@@ -39,6 +45,7 @@ query ($page: Int!, $formats: [MediaFormat!]) {
     ) {
       id
       title { romaji english native }
+      countryOfOrigin
       format
       status
       episodes
@@ -60,6 +67,19 @@ session.headers.update({
 })
 
 
+def has_japanese_native_title(media: dict) -> bool:
+    title = media.get("title") or {}
+    native = title.get("native")
+    if not isinstance(native, str) or not native.strip():
+        return False
+    if JAPANESE_KANA.search(native):
+        return True
+    return (
+        media.get("countryOfOrigin") == "JP"
+        and CJK_IDEOGRAPHS.search(native) is not None
+    )
+
+
 def request_page(page: int, media_format: str) -> dict:
     payload = {
         "query": QUERY,
@@ -70,7 +90,7 @@ def request_page(page: int, media_format: str) -> dict:
         try:
             response = session.post(API_URL, json=payload, timeout=40)
             if response.status_code == 429 or response.status_code >= 500:
-                wait = min(60, 3 * (attempt + 1))
+                wait = min(60, 5 * (attempt + 1))
                 print(f"AniList HTTP {response.status_code}; retry in {wait}s", flush=True)
                 time.sleep(wait)
                 continue
@@ -82,7 +102,7 @@ def request_page(page: int, media_format: str) -> dict:
         except Exception as exc:
             last_error = exc
             if attempt < 4:
-                time.sleep(min(60, 3 * (attempt + 1)))
+                time.sleep(min(60, 5 * (attempt + 1)))
     raise RuntimeError(f"AniList request failed ({media_format}, page {page}): {last_error}")
 
 
@@ -104,6 +124,7 @@ def compact_media(media: dict) -> dict:
     return {
         "id": media["id"],
         "title": title,
+        "countryOfOrigin": media.get("countryOfOrigin"),
         "format": media.get("format"),
         "status": media.get("status"),
         "episodes": media.get("episodes"),
@@ -126,12 +147,15 @@ def official_site_record(item: dict) -> dict | None:
     ]
     if not links:
         return None
-    # Prefer a Japanese-language official link when AniList provides one.
-    links.sort(key=lambda link: 0 if (link.get("language") or "").lower() in ("japanese", "ja") else 1)
+    links.sort(
+        key=lambda link: 0
+        if (link.get("language") or "").lower() in ("japanese", "ja")
+        else 1
+    )
     title = item.get("title") or {}
     return {
         "id": item["id"],
-        "title": title.get("native") or title.get("english") or title.get("romaji") or f"AniList ID {item['id']}",
+        "title": title["native"],
         "url": links[0]["url"],
         "aniListUrl": item.get("aniListUrl"),
         "source": "AniList GraphQL API",
@@ -153,7 +177,9 @@ def main() -> None:
 
     def fetch_one(media_format: str) -> bool:
         nonlocal last_request
-        state = cursors.setdefault(media_format, {"page": 1, "hasNext": True, "done": False})
+        state = cursors.setdefault(
+            media_format, {"page": 1, "hasNext": True, "done": False}
+        )
         if state["done"] or not state["hasNext"] or state["page"] > MAX_PAGES_PER_FORMAT:
             state["done"] = True
             return False
@@ -169,13 +195,24 @@ def main() -> None:
         if not state["hasNext"] or state["page"] > MAX_PAGES_PER_FORMAT:
             state["done"] = True
 
+        added = 0
         for media in result.get("media") or []:
-            candidates.setdefault(media["id"], compact_media(media))
-        print(f"{media_format}: page {state['page'] - 1}; candidates {len(candidates)}", flush=True)
+            if has_japanese_native_title(media):
+                media_id = media["id"]
+                if media_id not in candidates:
+                    candidates[media_id] = compact_media(media)
+                    added += 1
+        print(
+            f"{media_format}: page {state['page'] - 1}; "
+            f"Japanese-title anime {len(candidates)} (+{added})",
+            flush=True,
+        )
         return True
 
     for media_format, quota in FORMAT_QUOTAS.items():
-        while sum(1 for item in candidates.values() if item["format"] == media_format) < quota:
+        while sum(
+            1 for item in candidates.values() if item["format"] == media_format
+        ) < quota:
             if len(candidates) >= TARGET_COUNT or not fetch_one(media_format):
                 break
 
@@ -192,7 +229,11 @@ def main() -> None:
 
     ordered = sorted(
         candidates.values(),
-        key=lambda item: (-(item.get("seasonYear") or 0), item["format"] or "", item["id"]),
+        key=lambda item: (
+            -(item.get("seasonYear") or 0),
+            item["format"] or "",
+            item["id"],
+        ),
     )[:TARGET_COUNT]
 
     official_sites = []
@@ -211,6 +252,10 @@ def main() -> None:
     write_json(CANDIDATES_OUTPUT, {
         "generatedAt": generated_at,
         "source": "AniList GraphQL API",
+        "titleLanguageRule": (
+            "native title contains Japanese kana, or Japanese-origin anime "
+            "with a kanji-only native title"
+        ),
         "targetCount": TARGET_COUNT,
         "count": len(ordered),
         "reachedTarget": len(ordered) >= TARGET_COUNT,
@@ -223,7 +268,11 @@ def main() -> None:
         "count": len(official_sites),
         "items": official_sites,
     })
-    print(f"Saved {len(ordered)} anime candidates and {len(official_sites)} AniList official links.", flush=True)
+    print(
+        f"Saved {len(ordered)} Japanese-title anime candidates "
+        f"and {len(official_sites)} official links.",
+        flush=True,
+    )
 
 
 if __name__ == "__main__":
