@@ -1,45 +1,4 @@
-(() => {
-  "use strict";
-
-  const DATA_URL = "./data/anime-sites.json";
-  const FALLBACK_MESSAGE = "現在、AniListで公式サイトとして登録されているリンクがありません。時間をおいて再度アクセスしてください。";
-
-  function chooseRandom(items) {
-    if (!Array.isArray(items) || items.length === 0) return null;
-    const range = 0x100000000;
-    const limit = range - (range % items.length);
-    const value = new Uint32Array(1);
-    let random;
-    do {
-      crypto.getRandomValues(value);
-      random = value[0];
-    } while (random >= limit);
-    return items[random % items.length];
-  }
-
-  async function redirect() {
-    try {
-      const response = await fetch(DATA_URL, { cache: "no-store" });
-      if (!response.ok) throw new Error("データを取得できませんでした");
-      const data = await response.json();
-      const items = (Array.isArray(data) ? data : data.items || [])
-        .filter(item =>
-          item &&
-          item.reviewStatus === "anilist_official" &&
-          typeof item.url === "string" &&
-          /^https?:\/\//i.test(item.url)
-        );
-
-      const selected = chooseRandom(items);
-      if (!selected) {
-        document.body.textContent = FALLBACK_MESSAGE;
-        return;
-      }
-      window.location.replace(selected.url);
-    } catch (error) {
-      document.body.textContent = FALLBACK_MESSAGE;
-    }
-  }
-
-  redirect();
-})();
+// Random redirects are paused while the AniList API usage model is reviewed.
+// Do not restore bulk catalog imports or persistent API-data storage without
+// confirming that the proposed use is permitted by AniList.
+"use strict";
