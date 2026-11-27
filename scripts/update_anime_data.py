@@ -44,8 +44,16 @@ ANIME_TYPES = """
   wd:Q29982285
 """
 
-# Known adult-oriented entry found during the first data-quality review.
-EXCLUDED_QIDS = {"Q4037195"}
+# Only records whose anime identity and destination page have been
+# manually reviewed are published. Expand this set only after checking both.
+APPROVED_QIDS = {
+    "Q21236248",  # この男子、石化に悩んでます。
+    "Q56350050",  # イナズマイレブン オリオンの刻印
+    "Q140600982", # キャンディーカリエス
+    "Q15733151",  # ジョバンニの島
+    "Q110796553", # ヘアピンダブル
+    "Q22129016",  # 旅街レイトショー
+}
 
 QUERY = """
 SELECT DISTINCT ?item ?itemLabel ?website WHERE {
@@ -140,7 +148,7 @@ def main() -> None:
             qid = item_uri.rsplit("/", 1)[-1]
             title = row["itemLabel"]["value"].strip()
             url = clean_url(row["website"]["value"])
-            if not qid or qid in EXCLUDED_QIDS or not re.fullmatch(r"Q[0-9]+", qid) or not title or not url:
+            if not qid or qid not in APPROVED_QIDS or not re.fullmatch(r"Q[0-9]+", qid) or not title or not url:
                 continue
             candidates[qid] = {
                 "id": qid,
@@ -148,7 +156,8 @@ def main() -> None:
                 "url": url,
                 "source": "Wikidata",
                 "sourceProperty": "P856",
-                "reachable": False
+                "reachable": False,
+                "reviewStatus": "manually_verified"
             }
         print(f"Fetched page {page + 1}: {len(rows)} rows; unique candidates: {len(candidates)}", flush=True)
         if len(rows) < PAGE_SIZE:
@@ -178,7 +187,7 @@ def main() -> None:
     valid = unique_valid
     output = {
         "generatedAt": datetime.now(timezone.utc).isoformat(),
-        "source": "Wikidata P856; URL reachability checked by GitHub Actions",
+        "source": "Wikidata P856; anime title and destination manually checked",
         "count": len(valid),
         "items": valid
     }
