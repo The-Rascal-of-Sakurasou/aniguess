@@ -94,7 +94,7 @@ def check_site(record: dict) -> dict | None:
                 return None
             record["url"] = final
             record["httpStatus"] = status
-            record["verified"] = True
+            record["reachable"] = True
             return record
     except requests.RequestException:
         return None
@@ -120,7 +120,7 @@ def main() -> None:
                 "url": url,
                 "source": "Wikidata",
                 "sourceProperty": "P856",
-                "verified": False
+                "reachable": False
             }
         print(f"Fetched page {page + 1}: {len(rows)} rows; unique candidates: {len(candidates)}")
         if len(rows) < PAGE_SIZE:
