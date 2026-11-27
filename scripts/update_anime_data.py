@@ -56,6 +56,7 @@ SELECT DISTINCT ?item ?itemLabel ?website WHERE {
   FILTER(LANG(?itemLabel) = "ja")
   FILTER(STRSTARTS(STR(?website), "https://") || STRSTARTS(STR(?website), "http://"))
 }
+ORDER BY ?item
 LIMIT %d
 OFFSET %d
 """
@@ -158,6 +159,17 @@ def main() -> None:
                 valid.append(result)
 
     valid.sort(key=lambda item: (item["title"], item["id"]))
+    # Avoid weighting a shared destination more heavily when multiple records
+    # point to the same final URL.
+    unique_valid: list[dict] = []
+    seen_urls: set[str] = set()
+    for item in valid:
+        normalized_url = item["url"].rstrip("/")
+        if normalized_url in seen_urls:
+            continue
+        seen_urls.add(normalized_url)
+        unique_valid.append(item)
+    valid = unique_valid
     output = {
         "generatedAt": datetime.now(timezone.utc).isoformat(),
         "source": "Wikidata P856; URL reachability checked by GitHub Actions",
