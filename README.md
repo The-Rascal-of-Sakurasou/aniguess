@@ -1,36 +1,27 @@
-# anime-random-draw
+# Anime Random Draw
 
-アニメ作品の公式サイトをランダムに抽選し、自動転送するサービスです。
+AniListに登録されたアニメ作品から、公式サイトとして登録されたリンクをランダムに1件選び、転送するサービスです。
 
 ## 仕組み
 
-- GitHub Pagesで静的ページを公開します。
-- ページを開くと、公式サイトの確認が完了した作品だけから1件を抽選し、自動転送します。
-- 転送には `window.location.replace()` を使います。
-- サーバーサイドのHTTP 302ではなく、ブラウザー側のJavaScriptによる転送です。
+- GitHub Pagesで公開する静的サイトです。
+- GitHub ActionsがAniList GraphQL APIからアニメ作品を取得します。
+- AniListの作品形式がアニメである作品だけを対象にします。
+- AniListの外部リンクのうち、種別が `OFFICIAL` のリンクだけを抽選対象にします。
+- 抽選対象がない場合は、転送せず案内文を表示します。
 
-## 10,000作品に向けたデータ構成
+## データ
 
-データを次の2種類に分離しています。
+- `data/anime-candidates.json`: AniListから取得した候補作品カタログ。目標は10,000作品です。
+- `data/anime-sites.json`: AniListで公式サイトリンク（`OFFICIAL`）として登録されているリンクの抽選用データです。
+- 作品ID・タイトル・公式サイトURLの出典はAniList GraphQL APIに統一します。
+- Wikidataなど、別の作品情報APIは使用しません。
+- 10,000件に届かない場合も、取得できた実数を記録し、水増ししません。
 
-1. `data/anime-candidates.json`: AniListから取得する作品候補カタログ。目標は10,000作品です。候補作品や外部リンクは、公式サイトであることが確認された状態ではありません。
-2. `data/anime-sites.json`: 作品名とリンク先の公式性を個別に確認した作品だけを収録する抽選用データです。
+## 更新
 
-**候補カタログの外部リンクを、そのまま公式サイトとして抽選に使うことはありません。** 公式サイトと確認できたものだけ、`reviewStatus: "manually_verified"` として抽選対象にします。到達確認だけでは公式性の証明にならないためです。
-
-## データ更新
-
-- AniList候補カタログ: GitHubの **Actions → Import AniList anime candidates → Run workflow** から実行できます。スクリプトまたはワークフローの変更時にも実行されます。
-- 抽選用データ: `data/anime-sites.json` を、作品名とリンク先を確認したうえで更新します。
-
-## データの扱い
-
-- AniList APIは作品候補の収集に使用します。
-- AniListの外部リンクは作品に関連するリンクであり、すべてが公式サイトとは限りません。
-- 成人向けとして分類された候補は取得対象から除外します。
-- 作品候補が10,000件に達しない場合は、実際の取得件数を記録し、件数を水増ししません。
-- 抽選用データは候補カタログと独立しており、未確認リンクは転送先になりません。
+GitHubの **Actions → Import AniList anime candidates → Run workflow** から手動実行できます。取得処理の変更時にも実行されます。
 
 ## 技術構成
 
-GitHub Pages / GitHub Actions / Python / AniList GraphQL API / Wikidata
+GitHub Pages / GitHub Actions / Python / AniList GraphQL API
