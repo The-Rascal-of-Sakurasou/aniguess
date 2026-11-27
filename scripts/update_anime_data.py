@@ -19,25 +19,40 @@ import requests
 
 ENDPOINT = "https://query.wikidata.org/sparql"
 USER_AGENT = "AnimeRandomDraw/1.0 (GitHub Actions; public non-commercial project)"
-PAGE_SIZE = 300
-MAX_PAGES = 20
+PAGE_SIZE = 3000
+MAX_PAGES = 1
 MAX_WORKERS = 32
 TIMEOUT = 8
 OUTPUT = "data/anime-sites.json"
 
+# Query common anime work classes directly. Avoid a full transitive subclass
+# traversal, which can be expensive on the public Wikidata Query Service.
+ANIME_TYPES = """
+  wd:Q1107
+  wd:Q63952888
+  wd:Q20650540
+  wd:Q220898
+  wd:Q1047299
+  wd:Q11086742
+  wd:Q117717390
+  wd:Q117209498
+  wd:Q117467240
+  wd:Q113671041
+  wd:Q113687694
+  wd:Q29982285
+"""
+
 QUERY = """
-SELECT ?item ?itemLabel ?website WHERE {
-  ?item wdt:P31/wdt:P279* wd:Q1107 ;
+SELECT DISTINCT ?item ?itemLabel ?website WHERE {
+  VALUES ?type { %s }
+  ?item wdt:P31 ?type ;
         wdt:P856 ?website ;
         rdfs:label ?itemLabel .
   FILTER(LANG(?itemLabel) = "ja")
   FILTER(STRSTARTS(STR(?website), "https://") || STRSTARTS(STR(?website), "http://"))
 }
-ORDER BY ?item
 LIMIT %d
-OFFSET %d
 """
-
 session = requests.Session()
 session.headers.update({
     "User-Agent": USER_AGENT,
@@ -46,7 +61,7 @@ session.headers.update({
 
 
 def query_page(offset: int) -> list[dict]:
-    params = {"query": QUERY % (PAGE_SIZE, offset), "format": "json"}
+    params = {"query": QUERY % (ANIME_TYPES, PAGE_SIZE), "format": "json"}
     last_error = None
     for attempt in range(5):
         try:
