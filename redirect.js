@@ -6,8 +6,15 @@
 
   function chooseRandom(items) {
     if (!Array.isArray(items) || items.length === 0) return null;
-    const index = crypto.getRandomValues(new Uint32Array(1))[0] % items.length;
-    return items[index];
+    const range = 0x100000000;
+    const limit = range - (range % items.length);
+    const value = new Uint32Array(1);
+    let random;
+    do {
+      crypto.getRandomValues(value);
+      random = value[0];
+    } while (random >= limit);
+    return items[random % items.length];
   }
 
   function showUnavailable() {
