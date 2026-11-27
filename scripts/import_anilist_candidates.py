@@ -1,0 +1,209 @@
+#!/usr/bin/env python3
+"""Import a broad anime candidate catalog from AniList.
+
+These records are candidates only. AniList external links are not treated as
+proof of an official website and are never used by the random redirect.
+"""
+from __future__ import annotations
+
+import json
+import os
+import time
+from datetime import datetime, timezone
+
+import requests
+
+API_URL = "https://graphql.anilist.co"
+TARGET_COUNT = 10_000
+PER_PAGE = 50
+MAX_PAGES_PER_FORMAT = 100  # 5,000 entries per format partition
+REQUEST_INTERVAL = 1.1
+OUTPUT = "data/anime-candidates.json"
+
+# Initial quotas spread the candidate set across anime formats.
+FORMAT_QUOTAS = {
+    "TV": 4_500,
+    "MOVIE": 1_500,
+    "OVA": 1_200,
+    "ONA": 1_200,
+    "SPECIAL": 1_000,
+    "TV_SHORT": 400,
+    "MUSIC": 200,
+}
+
+QUERY = """
+query ($page: Int!, $formats: [MediaFormat!]) {
+  Page(page: $page, perPage: 50) {
+    pageInfo { hasNextPage }
+    media(
+      type: ANIME
+      format_in: $formats
+      isAdult: false
+      sort: POPULARITY_DESC
+    ) {
+      id
+      title { romaji english native }
+      format
+      status
+      episodes
+      seasonYear
+      startDate { year month day }
+      siteUrl
+      coverImage { medium }
+      externalLinks {
+        url
+        site
+        type
+        language
+        notes
+      }
+    }
+  }
+}
+"""
+
+session = requests.Session()
+session.headers.update({
+    "Content-Type": "application/json",
+    "Accept": "application/json",
+    "User-Agent": "AnimeRandomDraw/1.0 (non-commercial anime catalog research)",
+})
+
+
+def request_page(page: int, media_format: str) -> dict:
+    payload = {
+        "query": QUERY,
+        "variables": {"page": page, "formats": [media_format]},
+    }
+    last_error = None
+    for attempt in range(5):
+        try:
+            response = session.post(API_URL, json=payload, timeout=40)
+            if response.status_code == 429 or response.status_code >= 500:
+                wait = min(60, 3 * (attempt + 1))
+                print(f"API HTTP {response.status_code}; retrying in {wait}s", flush=True)
+                time.sleep(wait)
+                continue
+            response.raise_for_status()
+            body = response.json()
+            if body.get("errors"):
+                raise RuntimeError(str(body["errors"]))
+            return body["data"]["Page"]
+        except Exception as exc:
+            last_error = exc
+            if attempt < 4:
+                time.sleep(min(60, 3 * (attempt + 1)))
+    raise RuntimeError(f"AniList request failed ({media_format}, page {page}): {last_error}")
+
+
+def compact_link(link: dict) -> dict:
+    return {
+        key: link.get(key)
+        for key in ("site", "url", "type", "language", "notes")
+        if link.get(key) is not None
+    }
+
+
+def compact_media(media: dict) -> dict:
+    return {
+        "id": media["id"],
+        "title": media.get("title") or {},
+        "format": media.get("format"),
+        "status": media.get("status"),
+        "episodes": media.get("episodes"),
+        "seasonYear": media.get("seasonYear"),
+        "startDate": media.get("startDate"),
+        "aniListUrl": media.get("siteUrl"),
+        "coverImage": (media.get("coverImage") or {}).get("medium"),
+        "externalLinks": [
+            compact_link(link) for link in (media.get("externalLinks") or [])
+            if link.get("url")
+        ],
+        "source": "AniList",
+        "reviewStatus": "candidate_only",
+    }
+
+
+def main() -> None:
+    candidates: dict[int, dict] = {}
+    cursors: dict[str, dict] = {}
+    last_request = 0.0
+
+    def fetch_one(media_format: str) -> bool:
+        nonlocal last_request
+        state = cursors.setdefault(media_format, {"page": 1, "hasNext": True, "done": False})
+        if state["done"] or not state["hasNext"] or state["page"] > MAX_PAGES_PER_FORMAT:
+            state["done"] = True
+            return False
+
+        delay = REQUEST_INTERVAL - (time.monotonic() - last_request)
+        if delay > 0:
+            time.sleep(delay)
+
+        result = request_page(state["page"], media_format)
+        last_request = time.monotonic()
+        state["page"] += 1
+        state["hasNext"] = bool(result["pageInfo"]["hasNextPage"])
+        if not state["hasNext"] or state["page"] > MAX_PAGES_PER_FORMAT:
+            state["done"] = True
+
+        for media in result.get("media") or []:
+            candidates.setdefault(media["id"], compact_media(media))
+        print(
+            f"{media_format}: page {state['page'] - 1}, "
+            f"catalog candidates {len(candidates)}",
+            flush=True,
+        )
+        return True
+
+    # First pass: meet per-format quotas where enough entries exist.
+    for media_format, quota in FORMAT_QUOTAS.items():
+        while sum(1 for item in candidates.values() if item["format"] == media_format) < quota:
+            if len(candidates) >= TARGET_COUNT or not fetch_one(media_format):
+                break
+
+    # Second pass: use remaining formats to reach 10,000 if a quota could not
+    # be filled (for example, a smaller format has fewer catalog entries).
+    formats = list(FORMAT_QUOTAS)
+    while len(candidates) < TARGET_COUNT:
+        progressed = False
+        for media_format in formats:
+            if len(candidates) >= TARGET_COUNT:
+                break
+            if fetch_one(media_format):
+                progressed = True
+        if not progressed:
+            break
+
+    ordered = sorted(
+        candidates.values(),
+        key=lambda item: (
+            -(item.get("seasonYear") or 0),
+            item["format"] or "",
+            item["id"],
+        ),
+    )[:TARGET_COUNT]
+
+    output = {
+        "generatedAt": datetime.now(timezone.utc).isoformat(),
+        "source": "AniList GraphQL API",
+        "targetCount": TARGET_COUNT,
+        "count": len(ordered),
+        "reachedTarget": len(ordered) >= TARGET_COUNT,
+        "formatQuotas": FORMAT_QUOTAS,
+        "notice": (
+            "Candidate catalog only. AniList external links are leads, not "
+            "proof of official ownership. Only manually verified records in "
+            "anime-sites.json can be selected for redirection."
+        ),
+        "items": ordered,
+    }
+    os.makedirs(os.path.dirname(OUTPUT), exist_ok=True)
+    with open(OUTPUT, "w", encoding="utf-8") as file:
+        json.dump(output, file, ensure_ascii=False, separators=(",", ":"))
+        file.write("\n")
+    print(f"Saved {len(ordered)} anime candidates to {OUTPUT}", flush=True)
+
+
+if __name__ == "__main__":
+    main()
