@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-27T13:24:45.268321+00:00",
+  "generatedAt": "2026-11-27T13:31:29.693816+00:00",
   "source": "Wikidata P856; anime title and destination manually checked",
   "count": 6,
   "items": [
@@ -10,8 +10,8 @@
       "source": "Wikidata",
       "sourceProperty": "P856",
       "reachable": true,
-      "httpStatus": 200,
-      "reviewStatus": "manually_verified"
+      "reviewStatus": "manually_verified",
+      "httpStatus": 200
     },
     {
       "id": "Q56350050",
@@ -20,8 +20,8 @@
       "source": "Wikidata",
       "sourceProperty": "P856",
       "reachable": true,
-      "httpStatus": 200,
-      "reviewStatus": "manually_verified"
+      "reviewStatus": "manually_verified",
+      "httpStatus": 200
     },
     {
       "id": "Q140600982",
@@ -30,8 +30,8 @@
       "source": "Wikidata",
       "sourceProperty": "P856",
       "reachable": true,
-      "httpStatus": 200,
-      "reviewStatus": "manually_verified"
+      "reviewStatus": "manually_verified",
+      "httpStatus": 200
     },
     {
       "id": "Q15733151",
@@ -40,8 +40,8 @@
       "source": "Wikidata",
       "sourceProperty": "P856",
       "reachable": true,
-      "httpStatus": 200,
-      "reviewStatus": "manually_verified"
+      "reviewStatus": "manually_verified",
+      "httpStatus": 200
     },
     {
       "id": "Q110796553",
@@ -50,8 +50,8 @@
       "source": "Wikidata",
       "sourceProperty": "P856",
       "reachable": true,
-      "httpStatus": 200,
-      "reviewStatus": "manually_verified"
+      "reviewStatus": "manually_verified",
+      "httpStatus": 200
     },
     {
       "id": "Q22129016",
@@ -60,8 +60,8 @@
       "source": "Wikidata",
       "sourceProperty": "P856",
       "reachable": true,
-      "httpStatus": 200,
-      "reviewStatus": "manually_verified"
+      "reviewStatus": "manually_verified",
+      "httpStatus": 200
     }
   ]
 }
