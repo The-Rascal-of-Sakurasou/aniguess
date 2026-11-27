@@ -21,8 +21,8 @@ ENDPOINT = "https://query.wikidata.org/sparql"
 USER_AGENT = "AnimeRandomDraw/1.0 (GitHub Actions; public non-commercial project)"
 PAGE_SIZE = 300
 MAX_PAGES = 20
-MAX_WORKERS = 6
-TIMEOUT = 12
+MAX_WORKERS = 32
+TIMEOUT = 8
 OUTPUT = "data/anime-sites.json"
 
 QUERY = """
@@ -122,12 +122,12 @@ def main() -> None:
                 "sourceProperty": "P856",
                 "reachable": False
             }
-        print(f"Fetched page {page + 1}: {len(rows)} rows; unique candidates: {len(candidates)}")
+        print(f"Fetched page {page + 1}: {len(rows)} rows; unique candidates: {len(candidates)}", flush=True)
         if len(rows) < PAGE_SIZE:
             break
         time.sleep(3)
 
-    print(f"Checking reachability for {len(candidates)} candidate websites...")
+    print(f"Checking reachability for {len(candidates)} candidate websites...", flush=True)
     valid: list[dict] = []
     with concurrent.futures.ThreadPoolExecutor(max_workers=MAX_WORKERS) as pool:
         futures = [pool.submit(check_site, item) for item in candidates.values()]
@@ -147,7 +147,7 @@ def main() -> None:
     with open(OUTPUT, "w", encoding="utf-8") as file:
         json.dump(output, file, ensure_ascii=False, indent=2)
         file.write("\n")
-    print(f"Saved {len(valid)} reachable website records to {OUTPUT}")
+    print(f"Saved {len(valid)} reachable website records to {OUTPUT}", flush=True)
 
 
 if __name__ == "__main__":
