@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>管理画面 | AniGuess</title>
+<style>
+:root{font-family:system-ui,-apple-system,"Noto Sans JP",sans-serif;color:#171a21;background:#f7f9fc}
+*{box-sizing:border-box}body{margin:0}header{height:62px;background:#fff;border-bottom:1px solid #e5e9ef;display:flex;align-items:center;justify-content:space-between;padding:0 max(20px,calc((100% - 920px)/2))}
+.logo{font-size:23px;font-weight:850;color:#15171b;text-decoration:none}.logo span{color:#2563eb}
+button{font:inherit;cursor:pointer}.logout{border:1px solid #dce2eb;background:white;border-radius:8px;padding:8px 12px}
+main{width:min(920px,calc(100% - 32px));margin:38px auto}
+h1{font-size:26px;margin:0 0 8px}.muted{color:#6b7483;font-size:14px;line-height:1.7}
+.card{background:white;border:1px solid #e4e9f0;border-radius:14px;padding:22px;margin-top:20px}
+.card h2{font-size:18px;margin:0 0 12px}
+.status{padding:12px;border-radius:9px;background:#f4f6fa;color:#354052;font-size:13px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
+.primary{border:0;background:#2563eb;color:white;padding:11px 16px;border-radius:9px;font-weight:750;margin-top:14px}
+.primary:disabled{opacity:.55;cursor:wait}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+input{width:110px;padding:9px;border:1px solid #d9dfe8;border-radius:8px}
+.warning{font-size:12px;color:#7c5b14;line-height:1.7;margin-top:12px}
+</style>
+</head>
+<body>
+<header><a class="logo" href="./">Ani<span>Guess</span></a><button class="logout" id="logout">ログアウト</button></header>
+<main>
+<h1>管理画面</h1><p class="muted">ログイン状態と管理者権限を確認します。管理者のみ作品データ同期を実行できます。</p>
+<section class="card"><h2>アカウント状態</h2><div id="account" class="status">確認中…</div></section>
+<section class="card" id="syncCard" hidden>
+<h2>MADB作品データ同期</h2>
+<p class="muted">1回の実行で最大50件を取得します。続きは次のバッチで取得できます。</p>
+<div class="row"><label for="batchSize">取得件数</label><input id="batchSize" type="number" min="1" max="50" value="50"><span class="muted">最大50件</span></div>
+<div class="row"><button id="sync" class="primary">次の50件を同期</button><button id="resetOffset" class="logout">先頭から再開</button></div>
+<p class="warning">連続実行は避けてください。データ提供元のサーバー負荷と利用条件を尊重し、取得結果を確認しながら進めます。</p>
+</section>
+<section class="card"><h2>実行結果</h2><div id="result" class="status">まだ同期していません。</div></section>
+</main>
+<script type="module">
+import { supabase } from "./supabase-client.js";
+const $ = (id) => document.getElementById(id);
+let currentUser = null;
+let offset = Number(sessionStorage.getItem("aniguess_madb_offset") || 0);
+async function checkAccess() {
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session) { location.href = "auth.html"; return; }
+  currentUser = session.user;
+  const { data: profile, error } = await supabase.from("profiles")
+    .select("display_name,is_admin").eq("user_id", currentUser.id).maybeSingle();
+  if (error) {
+    $("account").textContent = "プロフィールを確認できません: " + error.message;
+    return;
+  }
+  $("account").textContent = "ログイン中: " + currentUser.email + "\n表示名: " + (profile?.display_name || "未設定") + "\n管理者権限: " + (profile?.is_admin ? "あり" : "なし");
+  $("syncCard").hidden = !profile?.is_admin;
+  if (!profile?.is_admin) {
+    $("result").textContent = "このアカウントには管理者権限がありません。一般ユーザーとしてログインできています。";
+  }
+}
+$("sync").addEventListener("click", async () => {
+  const limit = Math.min(50, Math.max(1, Number($("batchSize").value) || 50));
+  $("sync").disabled = true;
+  $("result").textContent = "MADBから取得中です…";
+  try {
+    const { data, error } = await supabase.functions.invoke("sync-madb-catalog", {
+      body: { offset, limit }
+    });
+    if (error) throw error;
+    $("result").textContent = JSON.stringify(data, null, 2);
+    if (data?.next_offset !== null && data?.next_offset !== undefined) {
+      offset = data.next_offset;
+      sessionStorage.setItem("aniguess_madb_offset", String(offset));
+      $("sync").textContent = "次の" + limit + "件を同期（offset " + offset + "）";
+    } else {
+      $("sync").textContent = "同期完了";
+      $("sync").disabled = true;
+    }
+  } catch (error) {
+    $("result").textContent = "同期に失敗しました: " + (error.message || String(error));
+  } finally {
+    if ($("sync").textContent !== "同期完了") $("sync").disabled = false;
+  }
+});
+$("resetOffset").addEventListener("click", () => {
+  offset = 0;
+  sessionStorage.setItem("aniguess_madb_offset", "0");
+  $("sync").disabled = false;
+  $("sync").textContent = "先頭から同期";
+  $("result").textContent = "取得位置を先頭に戻しました。";
+});
+$("logout").addEventListener("click", async () => {
+  await supabase.auth.signOut({ scope: "local" });
+  location.href = "auth.html";
+});
+supabase.auth.onAuthStateChange((event, session) => {
+  if (event === "SIGNED_OUT" || !session) location.href = "auth.html";
+});
+await checkAccess();
+</script>
+</body></html>
