@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#ffffff">
+<title>AniGuess</title>
+<style>
+:root{font-family:system-ui,-apple-system,"Noto Sans JP",sans-serif;color:#15171b;background:#fff;font-synthesis:none}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;flex-direction:column}
+header{height:64px;border-bottom:1px solid #e8ebf0;display:flex;align-items:center;justify-content:space-between;padding:0 max(22px,calc((100% - 1040px)/2))}
+.logo{font-size:24px;font-weight:850;letter-spacing:-1px;color:#15171b;text-decoration:none}.logo span{color:#2563eb}
+nav a{color:#252a34;text-decoration:none;font-size:14px;margin-left:20px}
+main{width:min(900px,calc(100% - 36px));margin:0 auto;flex:1;display:flex;flex-direction:column;justify-content:center;padding:72px 0}
+.eyebrow{color:#2563eb;font-size:13px;font-weight:750;letter-spacing:.12em}
+h1{font-size:clamp(38px,7vw,64px);line-height:1.1;letter-spacing:-.05em;margin:14px 0}
+.lead{color:#626b7a;line-height:1.9;max-width:600px}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:42px}
+.card{border:1px solid #e3e8f0;border-radius:18px;padding:26px;background:#fafbfc;min-height:180px}
+.card h2{font-size:21px;margin:0 0 10px}.card p{color:#697386;line-height:1.7;font-size:14px}
+.card a,.primary{display:inline-flex;align-items:center;justify-content:center;background:#2563eb;color:white;text-decoration:none;border:0;border-radius:10px;padding:11px 18px;font-weight:700;margin-top:12px}
+.note{font-size:12px;color:#8992a1;margin-top:28px}
+footer{border-top:1px solid #edf0f4;padding:20px;text-align:center;color:#8992a1;font-size:12px}
+@media(max-width:620px){header{height:58px}nav a{margin-left:10px;font-size:12px}.cards{grid-template-columns:1fr}main{padding:54px 0}.card{min-height:0}}
+</style>
+</head>
+<body>
+<header><a class="logo" href="./">Ani<span>Guess</span></a><nav><a href="auth.html">ログイン</a></nav></header>
+<main>
+<div class="eyebrow">ANIME GUESSING GAME</div>
+<h1>アニメを、<br>推理しよう。</h1>
+<p class="lead">作品の情報を手がかりに、アニメを当てる。AniGuessは2つの遊び方を楽しめる、シンプルなアニメ推理ゲームです。</p>
+<section class="cards">
+<article class="card"><h2>アニメアキネーター</h2><p>頭の中で思い浮かべたアニメを、質問に答えて当ててもらおう。</p><a href="auth.html">プレイ準備中</a></article>
+<article class="card"><h2>逆アニメアキネーター</h2><p>選ばれたアニメについて質問し、作品名を推理しよう。</p><a href="auth.html">プレイ準備中</a></article>
+</section>
+<p class="note">現在はアカウント機能と作品データベースを準備しています。</p>
+</main>
+<footer>AniGuess</footer>
+</body>
+</html>
