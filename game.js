@@ -210,10 +210,31 @@
       const shortlist=ranked.filter(q=>q.score>=best-0.08).slice(0,Math.min(5,ranked.length));
       return shortlist[Math.floor(Math.random()*shortlist.length)];
     }
+    // Convert the current log-likelihood scores into normalized confidence.
+    // A guess is shown only when both the top probability and its lead are high
+    // enough, reducing premature guesses when several titles remain plausible.
+    function getTopConfidence(){
+      if(candidates.length<2)return null;
+      const scores=candidates.map(w=>candidateScores.get(w.id)||0);
+      const maxScore=Math.max(...scores);
+      const weights=scores.map(s=>Math.exp(Math.max(-40,s-maxScore)));
+      const total=weights.reduce((sum,n)=>sum+n,0);
+      if(!total)return null;
+      const ranked=candidates.map((work,i)=>({work,confidence:weights[i]/total}))
+        .sort((a,b)=>b.confidence-a.confidence);
+      return { ...ranked[0], margin:ranked[0].confidence-ranked[1].confidence };
+    }
+    const AUTO_GUESS_CONFIDENCE=0.75;
+    const AUTO_GUESS_MARGIN=0.20;
     function render(){
       if(!candidates.length){
         $("game-panel").innerHTML=chatHeader(t("modeAkinator"))+'<div class="chat-stream">'+botMessage(t("noCandidate"))+'</div><div class="chat-controls"><button class="action" id="restart">'+t("restart")+'</button></div>';
         $("restart").onclick=()=>location.reload();return;
+      }
+      const top=getTopConfidence();
+      if(top&&top.confidence>=AUTO_GUESS_CONFIDENCE&&top.margin>=AUTO_GUESS_MARGIN){
+        confirmGuess(top.work,top.confidence);
+        return;
       }
       if(candidates.length<=6||questionCount>=maxQuestions){renderGuesses();return;}
       const q=chooseQuestion(featureList(candidates));
@@ -237,8 +258,9 @@
       if(offset+24<candidates.length){const more=document.createElement("button");more.className="action secondary";more.textContent=t("moreCandidates");more.onclick=()=>renderGuesses(offset+24);actions.appendChild(more);}
       const restart=document.createElement("button");restart.className="action secondary";restart.textContent=t("restart");restart.onclick=()=>location.reload();actions.appendChild(restart);
     }
-    function confirmGuess(w){
-      $("game-panel").innerHTML=chatHeader(t("modeAkinator"))+'<div class="chat-stream">'+botMessage(t("guessed"))+userMessage('<strong>'+esc(titleOf(w))+'</strong><span class="chat-meta">'+esc(meta(w))+'</span>')+'</div><div class="chat-controls"><div class="chat-answer-list"><button class="action" id="correct">'+t("correct")+'</button><button class="action secondary" id="wrong">'+t("incorrect")+'</button></div></div>';
+    function confirmGuess(w,confidence=null){
+      const confidenceNote=confidence===null?"":(lang==="ja"?"確信度：":"Confidence: ")+Math.round(confidence*100)+"%";
+      $("game-panel").innerHTML=chatHeader(t("modeAkinator"))+'<div class="chat-stream">'+botMessage(t("guessed"))+(confidenceNote?botMessage(esc(confidenceNote)):"")+userMessage('<strong>'+esc(titleOf(w))+'</strong><span class="chat-meta">'+esc(meta(w))+'</span>')+'</div><div class="chat-controls"><div class="chat-answer-list"><button class="action" id="correct">'+t("correct")+'</button><button class="action secondary" id="wrong">'+t("incorrect")+'</button></div></div>';
       $("correct").onclick=()=>{$("game-panel").innerHTML=chatHeader(t("modeAkinator"))+'<div class="chat-stream">'+botMessage(t("correct"))+'</div><div class="chat-controls"><button class="action" id="again">'+t("restart")+'</button></div>';$("again").onclick=()=>location.reload();};
       $("wrong").onclick=()=>{
         guessCount++;
