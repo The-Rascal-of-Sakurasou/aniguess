@@ -2,40 +2,46 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#ffffff">
-<title>AniGuess</title>
+<meta name="description" content="AniGuessは、アニメを質問と推理で当てるゲームです。">
+<title>AniGuess｜アニメ推理ゲーム</title>
 <style>
-:root{font-family:system-ui,-apple-system,"Noto Sans JP",sans-serif;color:#15171b;background:#fff;font-synthesis:none}
+:root{color-scheme:light;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Yu Gothic",Meiryo,sans-serif;color:#222;background:#fff}
 *{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;flex-direction:column}
-header{height:64px;border-bottom:1px solid #e8ebf0;display:flex;align-items:center;justify-content:space-between;padding:0 max(22px,calc((100% - 1040px)/2))}
-.logo{font-size:24px;font-weight:850;letter-spacing:-1px;color:#15171b;text-decoration:none}.logo span{color:#2563eb}
-nav a{color:#252a34;text-decoration:none;font-size:14px;margin-left:20px}
-main{width:min(900px,calc(100% - 36px));margin:0 auto;flex:1;display:flex;flex-direction:column;justify-content:center;padding:72px 0}
-.eyebrow{color:#2563eb;font-size:13px;font-weight:750;letter-spacing:.12em}
-h1{font-size:clamp(38px,7vw,64px);line-height:1.1;letter-spacing:-.05em;margin:14px 0}
-.lead{color:#626b7a;line-height:1.9;max-width:600px}
-.cards{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:42px}
-.card{border:1px solid #e3e8f0;border-radius:18px;padding:26px;background:#fafbfc;min-height:180px}
-.card h2{font-size:21px;margin:0 0 10px}.card p{color:#697386;line-height:1.7;font-size:14px}
-.card a,.primary{display:inline-flex;align-items:center;justify-content:center;background:#2563eb;color:white;text-decoration:none;border:0;border-radius:10px;padding:11px 18px;font-weight:700;margin-top:12px}
-.note{font-size:12px;color:#8992a1;margin-top:28px}
-footer{border-top:1px solid #edf0f4;padding:20px;text-align:center;color:#8992a1;font-size:12px}
-@media(max-width:620px){header{height:58px}nav a{margin-left:10px;font-size:12px}.cards{grid-template-columns:1fr}main{padding:54px 0}.card{min-height:0}}
+header{height:62px;border-bottom:1px solid #e8e8e8;display:flex;align-items:center}
+.header-inner,main,footer .inner{width:min(960px,calc(100% - 40px));margin:0 auto}
+.logo{color:#222;text-decoration:none;font-size:23px;font-weight:800;letter-spacing:-.7px}.logo span{color:#398b70}
+main{flex:1;padding:54px 0 72px}.intro{margin-bottom:34px}
+h1{margin:0 0 12px;font-size:clamp(27px,4vw,36px);font-weight:750;letter-spacing:-.6px}
+.intro p{margin:0;color:#666;line-height:1.9;font-size:15px}
+h2{font-size:19px;margin:0 0 16px;font-weight:700}
+.games{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.game{border:1px solid #dedede;border-radius:7px;padding:23px 22px 21px;background:#fff;min-height:188px}
+.game h3{margin:0 0 10px;font-size:18px;font-weight:700}
+.game p{margin:0;color:#666;font-size:14px;line-height:1.8}
+.status{display:inline-block;margin-top:19px;padding:6px 11px;border:1px solid #d8d8d8;border-radius:4px;color:#777;font-size:12px;background:#fafafa}
+.notice{margin-top:28px;color:#777;font-size:13px;line-height:1.8}
+footer{border-top:1px solid #e8e8e8;padding:17px 0;color:#888;font-size:12px}
+@media(max-width:640px){.header-inner,main,footer .inner{width:calc(100% - 32px)}main{padding:38px 0 52px}.games{grid-template-columns:1fr;gap:12px}.game{min-height:0;padding:20px}}
 </style>
 </head>
 <body>
-<header><a class="logo" href="./">Ani<span>Guess</span></a><nav><a href="auth.html">ログイン</a></nav></header>
+<header><div class="header-inner"><a class="logo" href="./" aria-label="AniGuess ホーム">Ani<span>Guess</span></a></div></header>
 <main>
-<div class="eyebrow">ANIME GUESSING GAME</div>
-<h1>アニメを、<br>推理しよう。</h1>
-<p class="lead">作品の情報を手がかりに、アニメを当てる。AniGuessは2つの遊び方を楽しめる、シンプルなアニメ推理ゲームです。</p>
-<section class="cards">
-<article class="card"><h2>アニメアキネーター</h2><p>頭の中で思い浮かべたアニメを、質問に答えて当ててもらおう。</p><a href="auth.html">プレイ準備中</a></article>
-<article class="card"><h2>逆アニメアキネーター</h2><p>選ばれたアニメについて質問し、作品名を推理しよう。</p><a href="auth.html">プレイ準備中</a></article>
+<section class="intro">
+<h1>AniGuess</h1>
+<p>アニメの情報を手がかりに、作品名を推理するゲームです。<br>2つのモードでアニメ当てに挑戦できます。</p>
 </section>
-<p class="note">現在はアカウント機能と作品データベースを準備しています。</p>
+<section aria-labelledby="game-heading">
+<h2 id="game-heading">ゲームを選ぶ</h2>
+<div class="games">
+<article class="game"><h3>アニメアキネーター</h3><p>アニメ作品を1つ思い浮かべてください。いくつかの質問に答えると、ゲームが作品名を推理します。</p><span class="status">開発中</span></article>
+<article class="game"><h3>逆アニメアキネーター</h3><p>ゲームが選んだアニメについて、自由に質問しながら作品名を推理します。</p><span class="status">開発中</span></article>
+</div>
+</section>
+<p class="notice">アカウント登録やログインは必要ありません。ゲーム機能は準備ができ次第公開します。</p>
 </main>
-<footer>AniGuess</footer>
+<footer><div class="inner">AniGuess</div></footer>
 </body>
 </html>
