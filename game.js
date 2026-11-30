@@ -5,7 +5,7 @@
   const translations = {
     ja: {
       back:"トップへ戻る", loading:"作品データを読み込んでいます…", loadError:"作品データを読み込めませんでした。時間をおいて再読み込みしてください。",
-      noData:"利用できる作品データがありません。", question:"質問", yes:"はい", no:"いいえ", unknown:"わからない",
+      noData:"利用できる作品データがありません。", question:"質問", yes:"はい", no:"いいえ", probablyYes:"たぶんそう", probablyNo:"たぶん違う", unknown:"わからない",
       remaining:"候補", guess:"候補から選ぶ", guessed:"この作品ですか？", correct:"正解！", incorrect:"違います",
       restart:"もう一度遊ぶ", allCandidates:"候補作品", candidates:"件", moreCandidates:"さらに表示", noCandidate:"条件に合う作品がなくなりました。最初からやり直してください。",
       modeAkinator:"アニメアキネーター", modeReverse:"逆アニメアキネーター",
@@ -31,7 +31,7 @@
     },
     en: {
       back:"Back to home", loading:"Loading anime data…", loadError:"Could not load anime data. Please reload later.",
-      noData:"No anime data is currently available.", question:"Question", yes:"Yes", no:"No", unknown:"Not sure",
+      noData:"No anime data is currently available.", question:"Question", yes:"Yes", no:"No", probablyYes:"Probably", probablyNo:"Probably not", unknown:"Not sure",
       remaining:"Candidates", guess:"Choose from candidates", guessed:"Is this the anime?", correct:"Correct!", incorrect:"Not this one",
       restart:"Play again", allCandidates:"Candidate titles", candidates:"titles", moreCandidates:"Show more", noCandidate:"No titles match these answers. Please restart.",
       modeAkinator:"Anime Akinator", modeReverse:"Reverse Anime Akinator",
@@ -91,7 +91,7 @@
   }
   function showError(message){$("game-panel").innerHTML='<p class="message" role="alert">'+esc(message)+'</p><button class="action secondary" id="retry">'+(lang==="ja"?"再読み込み":"Reload")+'</button>';$("retry").onclick=()=>location.reload();}
   function renderAkinator(works){
-    let candidates=[...works],asked=new Set(),usedFamilies=new Set(),questionCount=0,chatHistory=[];
+    let candidates=[...works],asked=new Set(),usedFamilies=new Set(),questionCount=0,chatHistory=[],candidateScores=new Map(works.map(w=>[w.id,0]));
     const featureList=(pool)=>{
       const features=[];
       const add=(id,family,text,test)=>{
@@ -170,13 +170,15 @@
       const q=chooseQuestion(featureList(candidates));
       if(!q){renderGuesses();return;}
       asked.add(q.id);usedFamilies.add(q.family);questionCount++;chatHistory.push({role:"bot",text:q.text});
-      $("game-panel").innerHTML=chatHeader(t("modeAkinator"))+'<div class="chat-stream">'+chatProgress(t("question"),questionCount,20)+chatHistory.map(m=>m.role==="user"?userMessage(esc(m.text)):botMessage(esc(m.text))).join("")+'</div><div class="chat-controls"><div class="chat-answer-list"><button class="action" id="yes">'+t("yes")+'</button><button class="action secondary" id="no">'+t("no")+'</button><button class="action secondary" id="unknown">'+t("unknown")+'</button></div><p class="chat-hint">'+t("sourceNotice")+'</p></div>';
-      $("yes").onclick=()=>{chatHistory.push({role:"user",text:t("yes")});candidates=candidates.filter(w=>q.test(w)!==false);render();};
-      $("no").onclick=()=>{chatHistory.push({role:"user",text:t("no")});candidates=candidates.filter(w=>q.test(w)!==true);render();};
+      $("game-panel").innerHTML=chatHeader(t("modeAkinator"))+'<div class="chat-stream">'+chatProgress(t("question"),questionCount,20)+chatHistory.map(m=>m.role==="user"?userMessage(esc(m.text)):botMessage(esc(m.text))).join("")+'</div><div class="chat-controls"><div class="chat-answer-list"><button class="action" id="yes">'+t("yes")+'</button><button class="action secondary" id="probably-yes">'+t("probablyYes")+'</button><button class="action secondary" id="no">'+t("no")+'</button><button class="action secondary" id="probably-no">'+t("probablyNo")+'</button><button class="action secondary" id="unknown">'+t("unknown")+'</button></div><p class="chat-hint">'+t("sourceNotice")+'</p></div>';
+      $("yes").onclick=()=>{chatHistory.push({role:"user",text:t("yes")});candidates=candidates.filter(w=>{const v=q.test(w);candidateScores.set(w.id,(candidateScores.get(w.id)||0)+(v===true?2:v===null?0.25:-1));return v!==false;});render();};
+      $("no").onclick=()=>{chatHistory.push({role:"user",text:t("no")});candidates=candidates.filter(w=>{const v=q.test(w);candidateScores.set(w.id,(candidateScores.get(w.id)||0)+(v===false?2:v===null?0.25:-1));return v!==true;});render();};
+      $("probably-yes").onclick=()=>{chatHistory.push({role:"user",text:t("probablyYes")});candidates.forEach(w=>{const v=q.test(w);candidateScores.set(w.id,(candidateScores.get(w.id)||0)+(v===true?1:v===null?0.25:-0.5));});render();};
+      $("probably-no").onclick=()=>{chatHistory.push({role:"user",text:t("probablyNo")});candidates.forEach(w=>{const v=q.test(w);candidateScores.set(w.id,(candidateScores.get(w.id)||0)+(v===false?1:v===null?0.25:-0.5));});render();};
       $("unknown").onclick=()=>{chatHistory.push({role:"user",text:t("unknown")});render();};
     }
     function renderGuesses(offset=0){
-      const list=[...candidates].sort((a,b)=>a.title_ja.localeCompare(b.title_ja,"ja")).slice(offset,offset+24);
+      const list=[...candidates].sort((a,b)=>(candidateScores.get(b.id)||0)-(candidateScores.get(a.id)||0)||a.title_ja.localeCompare(b.title_ja,"ja")).slice(offset,offset+24);
       $("game-panel").innerHTML=chatHeader(t("resultTitle"))+'<div class="chat-stream">'+chatProgress(t("question"),questionCount,20)+botMessage(t("resultNote"))+'<div class="chat-candidates" id="candidate-list"></div><div class="chat-result-actions" id="candidate-actions"></div></div>';
       const wrap=$("candidate-list");
       list.forEach(w=>{const b=document.createElement("button");b.className="candidate";b.innerHTML='<strong>'+esc(w.title_ja)+'</strong><small>'+esc(meta(w))+'</small>';b.onclick=()=>confirmGuess(w);wrap.appendChild(b);});
