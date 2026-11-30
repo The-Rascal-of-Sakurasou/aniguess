@@ -346,6 +346,40 @@
       const shortlist=pool.filter(q=>q.score>=best-Math.max(0.015,Math.abs(best)*0.025)).slice(0,Math.min(4,pool.length));
       return shortlist[Math.floor(Math.random()*shortlist.length)];
     }
+    // Give each question domain its own conversational voice. The factual
+    // question remains intact; the short lead-in makes the exchange feel less
+    // like a database form and more like a deduction game.
+    const questionLeadIns={
+      format:["まずは作品のスタイルをチェック。","最初の手がかりは、作品の“形”から。","入口の質問です。どんな形で楽しむ作品？"],
+      "release-period":["次は時代を絞り込みます。","いつごろの作品か、手がかりをください。","年代のヒントを探ってみましょう。"],
+      "work-length":["作品のボリュームにも注目。","長さの感覚から候補を整理します。","次はボリューム感をチェック。"],
+      "production-country":["制作のルーツをたどります。","どこで生まれた作品なのかも重要な手がかり。","作品の出身地を探ってみましょう。"],
+      studio:["制作の裏側に注目。","作り手の手がかりを拾います。","スタジオから候補を絞ってみましょう。"],
+      staff:["スタッフ情報も手がかりになります。","作品を支えたクリエイターに注目。","制作陣から少しずつ正体に迫ります。"],
+      cast:["登場人物や声の出演もヒントです。","キャラクター周辺から探ってみましょう。","出演者の情報もチェックします。"],
+      genre:["作品の雰囲気を手がかりにします。","ジャンルから候補の方向性を探ります。","どんな物語なのか、輪郭をつかみましょう。"],
+      theme:["作品のテーマにも注目してみます。","物語の軸になっている要素を探ります。","テーマの手がかりをひとつ。"]
+    };
+    const usedLeadIns=new Set();
+    const reactionLines={
+      yes:["なるほど、その線で候補を絞ります。","了解。ひとつ手がかりが増えました。","いい手がかりです。次を見てみましょう。"],
+      probablyYes:["「たぶんそう」ですね。確定しすぎずに反映します。","可能性ありとして、少しだけ重みを加えます。","了解、弱めのヒントとして受け取りました。"],
+      no:["了解、その可能性は低そうです。","候補を整理しました。次の手がかりへ。","なるほど、別の方向から探してみます。"],
+      probablyNo:["「たぶん違う」ですね。慎重に反映します。","了解。断定はせず、少しだけ候補を調整します。","その可能性は低めとして考えます。"]
+    };
+    const usedReactions=new Set();
+    function pickFresh(lines,used){
+      const available=lines.map((line,index)=>({line,index})).filter(x=>!used.has(x.index));
+      const choices=available.length?available:lines.map((line,index)=>({line,index}));
+      const chosen=choices[Math.floor(Math.random()*choices.length)];
+      used.add(chosen.index);
+      return chosen.line;
+    }
+    function presentQuestion(q){
+      const lines=questionLeadIns[q.family]||["ひとつずつ手がかりを集めましょう。"];
+      const intro=pickFresh(lines,usedLeadIns);
+      return intro+"\\n"+q.text;
+    }
     // Convert the current log-likelihood scores into normalized confidence.
     // A guess is shown only when both the top probability and its lead are high
     // enough, reducing premature guesses when several titles remain plausible.
@@ -379,7 +413,7 @@
       }
       const q=chooseQuestion(featureList(candidates));
       if(!q){renderGuesses();return;}
-      asked.add(q.id);askedDomains.add(evidenceDomain(q.family));questionCount++;chatHistory.push({role:"bot",text:q.text});
+      asked.add(q.id);askedDomains.add(evidenceDomain(q.family));questionCount++;chatHistory.push({role:"bot",text:presentQuestion(q)});
       $("game-panel").innerHTML=chatHeader(t("modeAkinator"))+'<div class="chat-stream">'+chatProgress(t("question"),questionCount,Math.max(20,questionCount))+chatHistory.map(m=>m.role==="user"?userMessage(esc(m.text)):botMessage(esc(m.text))).join("")+'</div><div class="chat-controls"><div class="chat-answer-list"><button class="action" id="yes">'+t("yes")+'</button><button class="action secondary" id="probably-yes">'+t("probablyYes")+'</button><button class="action secondary" id="no">'+t("no")+'</button><button class="action secondary" id="probably-no">'+t("probablyNo")+'</button><button class="action secondary" id="unknown">'+t("unknown")+'</button></div><p class="chat-hint">'+t("sourceNotice")+'</p></div>';
       // Candidate scores are log-likelihoods. Certain answers strongly
       // reject contradictions; probable answers update the posterior softly.
