@@ -215,6 +215,34 @@
         const family=tagFamily(tag.category);
         add("tag:"+tag.category+":"+tag.name,family,lang==="ja"?"「"+tag.name+"」という要素・設定がありますか？":"Does it include the element \""+tag.name+"\"?",w=>{const found=readTags(w);return found.length?found.some(x=>x.name===tag.name&&x.category===tag.category):null;});
       }
+      // Synopsis-derived story and worldbuilding clues. These are deliberately
+      // broad keyword signals, not claims about a complete plot analysis.
+      // They are used only when a synopsis exists; absent synopses stay unknown.
+      const synopsisTopics=[
+        {id:"school",family:"setting",ja:"学校・学園",en:"a school setting",re:/学校|学園|高校|中学|大学|生徒|学生|school|academy|high school|student/i},
+        {id:"fantasy-world",family:"worldbuilding",ja:"異世界・ファンタジー世界",en:"a fantasy world",re:/異世界|魔法|魔術|剣と魔法|ファンタジー世界|fantasy world|magic|magical/i},
+        {id:"science-fiction",family:"worldbuilding",ja:"近未来・SFの世界観",en:"a science-fiction or futuristic setting",re:/宇宙|未来|近未来|科学技術|ロボット|人工知能|sf|science fiction|space|robot|artificial intelligence|futuristic/i},
+        {id:"romance",family:"relationship-tone",ja:"恋愛・ラブストーリー",en:"a romance or love story",re:/恋愛|恋|ラブストーリー|恋人|告白|romance|love story|dating/i},
+        {id:"battle",family:"story-action",ja:"戦闘・バトル",en:"battles or combat",re:/戦闘|戦い|バトル|決闘| ბრძოლ|battle|combat|fight|duel/i},
+        {id:"mystery",family:"story-structure",ja:"謎解き・ミステリー",en:"mystery or investigation",re:/謎|真相|事件|推理|探偵|ミステリー|mystery|investigation|detective|conspiracy/i},
+        {id:"comedy",family:"tone",ja:"コメディ・ギャグ",en:"comedy or gag elements",re:/コメディ|ギャグ|笑い|ドタバタ|喜劇|comedy|comic|humor|humour|gag/i},
+        {id:"sports",family:"activity",ja:"スポーツ・競技",en:"sports or competition",re:/スポーツ|競技|大会|試合|選手|部活|sports|tournament|match|athlete|competition/i},
+        {id:"music",family:"activity",ja:"音楽・演奏・歌",en:"music, singing, or performance",re:/音楽|歌|演奏|バンド|アイドル|ライブ|コンサート|music|singing|band|idol|concert/i},
+        {id:"adventure",family:"story-action",ja:"冒険・旅",en:"adventure or a journey",re:/冒険|旅|旅立ち|探索|探検|journey|adventure|exploration|quest/i},
+        {id:"supernatural",family:"worldbuilding",ja:"超常現象・不思議な力",en:"supernatural phenomena or powers",re:/超能力|超常|霊|幽霊|妖怪|悪魔|天使|呪い|異能力|supernatural|psychic|ghost|demon|angel|curse/i},
+        {id:"historical",family:"setting",ja:"歴史・過去の時代",en:"a historical or past-era setting",re:/歴史|戦国|幕末|明治|大正|昭和|中世|古代|historical|medieval|ancient|period drama/i},
+        {id:"military",family:"setting",ja:"軍事・戦争",en:"military or wartime elements",re:/軍|軍隊|戦争|兵士|戦場|ミリタリー|military|war|army|soldier|battlefield/i},
+        {id:"survival",family:"story-structure",ja:"サバイバル・生き残り",en:"survival or a fight to stay alive",re:/サバイバル|生き残|脱出|極限状態| survival|survival|escape|stranded/i},
+        {id:"family",family:"relationship-tone",ja:"家族・親子関係",en:"family or parent-child relationships",re:/家族|親子|兄弟|姉妹|母親|父親|family|parent|siblings|brother|sister/i},
+        {id:"workplace",family:"setting",ja:"職場・仕事",en:"a workplace or professional setting",re:/職場|仕事|会社|社会人| ಉದ್ಯ|workplace|office|career|profession/i},
+        {id:"time",family:"story-structure",ja:"時間・タイムリープ",en:"time travel, time loops, or altered timelines",re:/タイムリープ|時間跳躍|時間旅行|タイムトラベル|時間が戻|過去に戻|time travel|time loop|time leap|timeline/i}
+      ];
+      for(const topic of synopsisTopics){
+        add("synopsis-topic:"+topic.id,topic.family,lang==="ja"?"あらすじに「"+topic.ja+"」に関する要素がありますか？":"Does its synopsis include "+topic.en+"?",w=>{
+          const synopsis=typeof w.synopsis==="string"?w.synopsis.trim():"";
+          return synopsis?topic.re.test(synopsis):null;
+        });
+      }
       const studios=[...new Set(pool.flatMap(w=>(w.anime_work_studios||[]).map(x=>x.studio?.name).filter(Boolean)))];
       for(const studio of studios)add("studio:"+studio,"studio",lang==="ja"?"制作会社に「"+studio+"」が含まれますか？":"Was it produced by "+studio+"?",w=>{const a=w.anime_work_studios||[];return a.length?a.some(x=>x.studio?.name===studio):null;});
       const staffGroups=[
