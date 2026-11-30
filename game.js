@@ -123,14 +123,14 @@
   function showError(message){$("game-panel").innerHTML='<p class="message" role="alert">'+esc(message)+'</p><button class="action secondary" id="retry">'+(lang==="ja"?"再読み込み":"Reload")+'</button>';$("retry").onclick=()=>location.reload();}
   function renderAkinator(works){
     const allWorks=[...works];
-    let candidates=[...allWorks],asked=new Set(),recentFamilies=[],questionCount=0,informativeAnswerCount=0,guessCount=0,chatHistory=[];
+    let candidates=[...allWorks],asked=new Set(),askedDomains=new Set(),questionCount=0,informativeAnswerCount=0,guessCount=0,chatHistory=[];
     const candidateScores=new Map(allWorks.map(w=>[w.id,0]));
     // A high posterior is not sufficient when the leading title has little
     // directly verified metadata behind the answers.
     const knownEvidenceCounts=new Map(allWorks.map(w=>[w.id,0]));
     const evidenceFamilies=new Map(allWorks.map(w=>[w.id,new Set()]));
     const staffFamilyIds=new Set(["director","music","series-composition","character-design","original-work","art-direction","screenplay","animation-direction","producer","series-director","editing","art-design","storyboard"]);
-    const evidenceDomain=family=>staffFamilyIds.has(family)?"staff":family.startsWith("genre-category:")?"genre":family;
+    const evidenceDomain=family=>staffFamilyIds.has(family)?"staff":family==="genre-category:theme"?"theme":family.startsWith("genre-category:")?"genre":family;
     const featureList=(pool)=>{
       const features=[];
       const add=(id,family,text,test)=>{
@@ -328,25 +328,20 @@
           if(answerMass>0)expectedPosteriorEntropy+=(answerMass/priorTotal)*entropy(posteriorWeights);
         }
         const informationGain=Math.max(0,priorEntropy-expectedPosteriorEntropy);
-        const recent=recentFamilies.slice(-6);
-        const recentCount=recent.filter(f=>f===q.family).length;
-        const repeatedImmediately=recent.at(-1)===q.family;
         const knownMass=Math.max(0.000001,q.yesWeight+q.noWeight);
         const unknownRatio=q.unknownWeight/(knownMass+q.unknownWeight);
         const imbalance=Math.abs(q.yesWeight-q.noWeight)/knownMass;
         const missingDataPenalty=unknownRatio*0.16;
         const balancePenalty=Math.max(0,imbalance-0.65)*0.035;
-        const diversityPenalty=Math.min(0.22,recentCount*0.045+(repeatedImmediately?0.055:0));
-        const score=informationGain-missingDataPenalty-balancePenalty-diversityPenalty;
+        const score=informationGain-missingDataPenalty-balancePenalty;
         return {...q,score,informationGain,unknownRatio};
       }).filter(q=>Number.isFinite(q.score)&&q.informationGain>0.00001)
         .sort((a,b)=>b.score-a.score);
       if(!ranked.length)return null;
-      // Avoid asking the same family repeatedly; relax the cooldown only
-      // when the remaining candidate set offers no useful alternative.
-      const recent=recentFamilies.slice(-5);
-      const diversified=ranked.filter(q=>recent.filter(f=>f===q.family).length<2);
-      const pool=diversified.length?diversified:ranked;
+      // Each broad question domain is used at most once per game.
+      // If no unused domain has a useful question, show the remaining candidates.
+      const pool=ranked.filter(q=>!askedDomains.has(evidenceDomain(q.family)));
+      if(!pool.length)return null;
       const best=pool[0].score;
       const shortlist=pool.filter(q=>q.score>=best-Math.max(0.015,Math.abs(best)*0.025)).slice(0,Math.min(4,pool.length));
       return shortlist[Math.floor(Math.random()*shortlist.length)];
@@ -384,7 +379,7 @@
       }
       const q=chooseQuestion(featureList(candidates));
       if(!q){renderGuesses();return;}
-      asked.add(q.id);recentFamilies.push(q.family);questionCount++;chatHistory.push({role:"bot",text:q.text});
+      asked.add(q.id);askedDomains.add(evidenceDomain(q.family));questionCount++;chatHistory.push({role:"bot",text:q.text});
       $("game-panel").innerHTML=chatHeader(t("modeAkinator"))+'<div class="chat-stream">'+chatProgress(t("question"),questionCount,Math.max(20,questionCount))+chatHistory.map(m=>m.role==="user"?userMessage(esc(m.text)):botMessage(esc(m.text))).join("")+'</div><div class="chat-controls"><div class="chat-answer-list"><button class="action" id="yes">'+t("yes")+'</button><button class="action secondary" id="probably-yes">'+t("probablyYes")+'</button><button class="action secondary" id="no">'+t("no")+'</button><button class="action secondary" id="probably-no">'+t("probablyNo")+'</button><button class="action secondary" id="unknown">'+t("unknown")+'</button></div><p class="chat-hint">'+t("sourceNotice")+'</p></div>';
       // Candidate scores are log-likelihoods. Certain answers strongly
       // reject contradictions; probable answers update the posterior softly.
@@ -394,7 +389,7 @@
         if(!likelihood)return;
         candidates.forEach(w=>{
           const v=q.test(w),key=v===true?"true":v===false?"false":"unknown";
-          if(v===true||v===false){
+          if(kind!=="unknown"&&(v===true||v===false)){
             const domains=evidenceFamilies.get(w.id)||new Set();
             const domain=evidenceDomain(q.family);
             if(!domains.has(domain)){
@@ -422,7 +417,7 @@
       const restart=document.createElement("button");restart.className="action secondary";restart.textContent=t("restart");restart.onclick=()=>location.reload();actions.appendChild(restart);
     }
     function confirmGuess(w,confidence=null){
-      const confidenceNote=confidence===null?"":(lang==="ja"?"確信度：":"Confidence: ")+Math.round(confidence*100)+"%";
+      const confidenceNote=confidence===null?"":(lang==="ja"?"モデル上の推定値：":"Model estimate: ")+Math.round(confidence*100)+"%";
       $("game-panel").innerHTML=chatHeader(t("modeAkinator"))+'<div class="chat-stream">'+botMessage(t("guessed"))+(confidenceNote?botMessage(esc(confidenceNote)):"")+userMessage('<strong>'+esc(titleOf(w))+'</strong><span class="chat-meta">'+esc(meta(w))+'</span>')+'</div><div class="chat-controls"><div class="chat-answer-list"><button class="action" id="correct">'+t("correct")+'</button><button class="action secondary" id="wrong">'+t("incorrect")+'</button></div></div>';
       $("correct").onclick=()=>{$("game-panel").innerHTML=chatHeader(t("modeAkinator"))+'<div class="chat-stream">'+botMessage(t("correct"))+'</div><div class="chat-controls"><button class="action" id="again">'+t("restart")+'</button></div>';$("again").onclick=()=>location.reload();};
       $("wrong").onclick=()=>{
