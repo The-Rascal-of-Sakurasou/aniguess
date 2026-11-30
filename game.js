@@ -80,6 +80,7 @@
   const formatNames = {TV:lang==="ja"?"テレビアニメ":"TV anime",MOVIE:lang==="ja"?"劇場版":"movie",OVA:"OVA",SPECIAL:lang==="ja"?"スペシャル":"special",OTHER:lang==="ja"?"その他":"other"};
   function yearOf(w){const m=String(w.start_date||"").match(/^(\d{4})/);return m?Number(m[1]):null;}
   function decadeOf(y){return Math.floor(y/10)*10;}
+  function titleOf(w){return lang==="en"?(w.title_en||w.title_romaji||w.title_native||w.title_ja||""):(w.title_ja||w.title_native||w.title_romaji||"");}
   function meta(w){const y=yearOf(w);return [formatNames[w.format]||w.format||"—",y?y+(lang==="ja"?"年":"") : t("noYear")].join(" / ");}
   function normalizeTitle(value){return String(value||"").normalize("NFKC").toLocaleLowerCase().replace(/[\s　・:：!！?？'’"「」『』（）()【】,.，．ー-]/g,"");}
   async function loadWorks(){
@@ -181,16 +182,16 @@
       $("unknown").onclick=()=>{chatHistory.push({role:"user",text:t("unknown")});render();};
     }
     function renderGuesses(offset=0){
-      const list=[...candidates].sort((a,b)=>(candidateScores.get(b.id)||0)-(candidateScores.get(a.id)||0)||a.title_ja.localeCompare(b.title_ja,"ja")).slice(offset,offset+24);
+      const list=[...candidates].sort((a,b)=>(candidateScores.get(b.id)||0)-(candidateScores.get(a.id)||0)||titleOf(a).localeCompare(titleOf(b),lang==="ja"?"ja":"en")).slice(offset,offset+24);
       $("game-panel").innerHTML=chatHeader(t("resultTitle"))+'<div class="chat-stream">'+chatProgress(t("question"),questionCount,20)+botMessage(t("resultNote"))+botMessage(lang==="ja"?"残り推測回数："+(maxGuesses-guessCount):"Guesses left: "+(maxGuesses-guessCount))+'<div class="chat-candidates" id="candidate-list"></div><div class="chat-result-actions" id="candidate-actions"></div></div>';
       const wrap=$("candidate-list");
-      list.forEach(w=>{const b=document.createElement("button");b.className="candidate";b.innerHTML='<strong>'+esc(w.title_ja)+'</strong><small>'+esc(meta(w))+'</small>';b.onclick=()=>confirmGuess(w);wrap.appendChild(b);});
+      list.forEach(w=>{const b=document.createElement("button");b.className="candidate";b.innerHTML='<strong>'+esc(titleOf(w))+'</strong><small>'+esc(meta(w))+'</small>';b.onclick=()=>confirmGuess(w);wrap.appendChild(b);});
       const actions=$("candidate-actions");
       if(offset+24<candidates.length){const more=document.createElement("button");more.className="action secondary";more.textContent=t("moreCandidates");more.onclick=()=>renderGuesses(offset+24);actions.appendChild(more);}
       const restart=document.createElement("button");restart.className="action secondary";restart.textContent=t("restart");restart.onclick=()=>location.reload();actions.appendChild(restart);
     }
     function confirmGuess(w){
-      $("game-panel").innerHTML=chatHeader(t("modeAkinator"))+'<div class="chat-stream">'+botMessage(t("guessed"))+userMessage('<strong>'+esc(w.title_ja)+'</strong><span class="chat-meta">'+esc(meta(w))+'</span>')+'<div class="candidate-image chat-image" id="candidate-image"></div></div><div class="chat-controls"><div class="chat-answer-list"><button class="action" id="correct">'+t("correct")+'</button><button class="action secondary" id="wrong">'+t("incorrect")+'</button></div></div>';
+      $("game-panel").innerHTML=chatHeader(t("modeAkinator"))+'<div class="chat-stream">'+botMessage(t("guessed"))+userMessage('<strong>'+esc(titleOf(w))+'</strong><span class="chat-meta">'+esc(meta(w))+'</span>')+'</div><div class="chat-controls"><div class="chat-answer-list"><button class="action" id="correct">'+t("correct")+'</button><button class="action secondary" id="wrong">'+t("incorrect")+'</button></div></div>';
       $("correct").onclick=()=>{$("game-panel").innerHTML=chatHeader(t("modeAkinator"))+'<div class="chat-stream">'+botMessage(t("correct"))+'</div><div class="chat-controls"><button class="action" id="again">'+t("restart")+'</button></div>';$("again").onclick=()=>location.reload();};
       $("wrong").onclick=()=>{
         guessCount++;
@@ -219,7 +220,7 @@
         const end=document.createElement("div");end.className="chat-row bot";const endAvatar=document.createElement("div");endAvatar.className="chat-mini-avatar";endAvatar.textContent="A";const endBubble=document.createElement("div");endBubble.className="chat-bubble";endBubble.textContent=t("reverseQuestionLimit");end.append(endAvatar,endBubble);stream.appendChild(end);$("ask-input").disabled=true;$("ask-form").querySelector("button").disabled=true;
       }else{$("ask-input").focus();}
     });
-    $("give-up").onclick=()=>{$("game-panel").innerHTML=chatHeader(t("modeReverse"))+'<div class="chat-stream">'+botMessage(lang==="ja"?"正解はこちらです。":"Here is the answer.")+userMessage('<strong>'+esc(target.title_ja)+'</strong><span class="chat-meta">'+esc(meta(target))+'</span>')+'<div class="candidate-image chat-image" id="reverse-image"></div></div><div class="chat-controls"><button class="action" id="again">'+t("restart")+'</button></div>';$("again").onclick=()=>location.reload();};
+    $("give-up").onclick=()=>{$("game-panel").innerHTML=chatHeader(t("modeReverse"))+'<div class="chat-stream">'+botMessage(lang==="ja"?"正解はこちらです。":"Here is the answer.")+userMessage('<strong>'+esc(titleOf(target))+'</strong><span class="chat-meta">'+esc(meta(target))+'</span>')+'</div><div class="chat-controls"><button class="action" id="again">'+t("restart")+'</button></div>';$("again").onclick=()=>location.reload();};
     $("restart").onclick=()=>location.reload();
   }
   function answerQuestion(w,q){
@@ -232,7 +233,12 @@
     const studioRows=w.anime_work_studios||[];
     if(/制作会社|制作スタジオ|studio|production company/.test(s)){const term=s.match(/[「『]([^」』]+)[」』]/)?.[1];return studioRows.length&&term?answer(studioRows.some(x=>(x.studio?.name||"").toLowerCase().includes(term.toLowerCase()))):t("answerUnknown");}
     const characterRows=w.anime_work_characters||[];
-    if(/キャラクター|登場人物|character/.test(s)){const term=s.match(/[「『]([^」』]+)[」』]/)?.[1];return characterRows.length&&term?answer(characterRows.some(x=>String(x.character?.name_ja||x.character?.name_en||"").toLowerCase().includes(term.toLowerCase()))):t("answerUnknown");}
+    if(/キャラクター|登場人物|character/.test(s)){
+      const term=s.match(/[「『]([^」』]+)[」』]/)?.[1];
+      const cast=Array.isArray(w.source_payload?.cast_entries)?w.source_payload.cast_entries:[];
+      const knownNames=[...characterRows.map(x=>x.character?.name_ja||x.character?.name_en).filter(Boolean),...cast.map(x=>x?.character).filter(Boolean)];
+      return term&&knownNames.length?answer(knownNames.some(name=>String(name).toLowerCase().includes(term.toLowerCase()))):t("answerUnknown");
+    }
     if(/日本で制作|日本制作|日本の作品|produced in japan/.test(s))return typeof w.is_japanese_origin==="boolean"?answer(w.is_japanese_origin):t("answerUnknown");
     if(/制作国|原産国|country of origin/.test(s))return w.country_of_origin||t("answerUnknown");
     if(/公開状態|放送状態|status/.test(s))return w.status||t("answerUnknown");
