@@ -1,0 +1,154 @@
+(() => {
+  "use strict";
+  const SUPABASE_URL = "https://ztyngkrthfwtguuoxrwg.supabase.co";
+  const SUPABASE_KEY = "sb_publishable_RY24JDRa3RjxyO55TS8TxA_DGcLIdV1";
+  const translations = {
+    ja: {
+      back:"トップへ戻る", loading:"作品データを読み込んでいます…", loadError:"作品データを読み込めませんでした。時間をおいて再読み込みしてください。",
+      noData:"利用できる作品データがありません。", question:"質問", yes:"はい", no:"いいえ", unknown:"わからない",
+      remaining:"候補", guess:"候補から選ぶ", guessed:"この作品ですか？", correct:"正解！", incorrect:"違います",
+      restart:"もう一度遊ぶ", allCandidates:"候補作品", candidates:"件", noCandidate:"条件に合う作品がなくなりました。最初からやり直してください。",
+      modeAkinator:"アニメアキネーター", modeReverse:"逆アニメアキネーター",
+      akiLead:"アニメを1作品思い浮かべてください。作品の形式や公開時期について質問し、候補を絞り込みます。",
+      revLead:"ゲームが選んだアニメを、自由な質問で推理してください。登録されている作品情報から回答します。",
+      formatTV:"思い浮かべた作品はテレビアニメですか？", formatMOVIE:"思い浮かべた作品は劇場公開作品ですか？",
+      formatOVA:"思い浮かべた作品はOVAですか？", formatSPECIAL:"思い浮かべた作品は特別番組・スペシャルですか？",
+      decade:"思い浮かべた作品の初回公開・放送は{decade}ですか？",
+      resultTitle:"候補作品", resultNote:"候補から作品を選んでください。該当作品がなければ「違います」で次の候補を表示します。",
+      reversePrompt:"この作品について質問してください", ask:"質問する", selected:"今回の作品",
+      answerYes:"はい", answerNo:"いいえ", answerUnknown:"登録情報からは判断できません",
+      unsupported:"その質問に答えられる情報は、現在のデータベースにはありません。形式や公開年代について質問してください。",
+      unknownYear:"公開・放送年が登録されていません", unknownEpisodes:"話数は登録されていません",
+      yearQuestion:"公開・放送年は{year}年ですか？", decadeQuestion:"公開・放送時期は{decade}ですか？",
+      formatQuestion:"この作品は{format}ですか？", episodesQuestion:"この作品は{n}話ですか？",
+      hint:"現在の試作版は、登録済みの作品形式・公開年・話数に基づいて回答します。あらすじや制作会社など、未登録の情報には回答できません。",
+      noYear:"公開年不明", titlePlaceholder:"例：この作品は2000年代ですか？", count:"質問数：{count}",
+      sourceNotice:"作品データ：メディア芸術データベース（MADB）。作品情報は順次拡充中です。"
+    },
+    en: {
+      back:"Back to home", loading:"Loading anime data…", loadError:"Could not load anime data. Please reload later.",
+      noData:"No anime data is currently available.", question:"Question", yes:"Yes", no:"No", unknown:"Not sure",
+      remaining:"Candidates", guess:"Choose from candidates", guessed:"Is this the anime?", correct:"Correct!", incorrect:"Not this one",
+      restart:"Play again", allCandidates:"Candidate titles", candidates:"titles", noCandidate:"No titles match these answers. Please restart.",
+      modeAkinator:"Anime Akinator", modeReverse:"Reverse Anime Akinator",
+      akiLead:"Think of an anime. Answer questions about its format and release period to narrow down the candidates.",
+      revLead:"The game has selected an anime. Identify it by asking questions. Answers are based on the available catalogue data.",
+      formatTV:"Is your anime a TV series?", formatMOVIE:"Was your anime released as a theatrical film?",
+      formatOVA:"Is your anime an OVA?", formatSPECIAL:"Is your anime a TV special?",
+      decade:"Was your anime first released or broadcast in the {decade}?",
+      resultTitle:"Possible titles", resultNote:"Choose a title. If it is not correct, select “Not this one” to see another candidate.",
+      reversePrompt:"Ask a question about this anime", ask:"Ask", selected:"Selected title",
+      answerYes:"Yes", answerNo:"No", answerUnknown:"This cannot be determined from the available data",
+      unsupported:"The current catalogue does not contain enough information to answer that. Try asking about its format or release period.",
+      unknownYear:"Release year is not listed", unknownEpisodes:"Episode count is not listed",
+      yearQuestion:"Was this anime released in {year}?", decadeQuestion:"Was this anime released in the {decade}?",
+      formatQuestion:"Is this a {format}?", episodesQuestion:"Does this anime have {n} episodes?",
+      hint:"This prototype answers using registered format, release year, and episode count. It cannot yet answer questions about synopsis, studios, or other missing data.",
+      noYear:"Release year unknown", titlePlaceholder:"e.g. Was this anime released in the 2000s?", count:"Questions: {count}",
+      sourceNotice:"Catalogue source: Media Arts Database (MADB). More anime information is being added."
+    }
+  };
+  let lang = "ja";
+  try { lang = localStorage.getItem("aniguess-language") || "ja"; } catch (_) {}
+  if (!translations[lang]) lang = "ja";
+  const t = (key, vars={}) => Object.entries(vars).reduce((s,[k,v])=>s.replaceAll("{"+k+"}",String(v)),translations[lang][key] || key);
+  const $ = (id) => document.getElementById(id);
+  document.querySelectorAll("[data-lang]").forEach(b=>{b.setAttribute("aria-pressed",String(b.dataset.lang===lang));b.addEventListener("click",()=>{try{localStorage.setItem("aniguess-language",b.dataset.lang)}catch(_){};location.reload();});});
+  document.documentElement.lang = lang;
+  const mode = document.body.dataset.mode;
+  const isReverse = mode === "reverse";
+  $("back-link").textContent = t("back");
+  $("page-title").textContent = t(isReverse?"modeReverse":"modeAkinator");
+  $("page-lead").textContent = t(isReverse?"revLead":"akiLead");
+  $("game-panel").innerHTML = '<p class="message" id="status" role="status" aria-live="polite">'+t("loading")+'</p>';
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const formatNames = {TV:lang==="ja"?"テレビアニメ":"TV anime",MOVIE:lang==="ja"?"劇場版":"movie",OVA:"OVA",SPECIAL:lang==="ja"?"スペシャル":"special",OTHER:lang==="ja"?"その他":"other"};
+  function yearOf(w){const m=String(w.start_date||"").match(/^(\d{4})/);return m?Number(m[1]):null;}
+  function decadeOf(y){return Math.floor(y/10)*10;}
+  function meta(w){const y=yearOf(w);return [formatNames[w.format]||w.format||"—",y?y+(lang==="ja"?"年":"") : t("noYear")].join(" / ");}
+  async function loadWorks(){
+    const url=SUPABASE_URL+"/rest/v1/anime_works?select=id,title_ja,title_en,format,start_date,episodes,synopsis&order=title_ja.asc&limit=1000";
+    const r=await fetch(url,{headers:{apikey:SUPABASE_KEY,Authorization:"Bearer "+SUPABASE_KEY}});
+    if(!r.ok) throw new Error("HTTP "+r.status);
+    const rows=await r.json();
+    return rows.filter(w=>w.title_ja && w.title_ja.trim());
+  }
+  function showError(message){$("game-panel").innerHTML='<p class="message" role="alert">'+esc(message)+'</p><button class="action secondary" id="retry">'+(lang==="ja"?"再読み込み":"Reload")+'</button>';$("retry").onclick=()=>location.reload();}
+  function renderAkinator(works){
+    let candidates=[...works],asked=new Set(),questionCount=0;
+    const featureList=(pool)=>{
+      const features=[];
+      for(const f of ["TV","MOVIE","OVA","SPECIAL"]){
+        const yes=pool.filter(w=>w.format===f).length, no=pool.filter(w=>w.format&&w.format!==f).length;
+        if(yes>0&&no>0) features.push({id:"format:"+f,text:t("format"+f),test:w=>w.format===f,yes,no});
+      }
+      const decades=[...new Set(pool.map(w=>yearOf(w)).filter(Boolean).map(decadeOf))].sort((a,b)=>a-b);
+      for(const d of decades){
+        const yes=pool.filter(w=>{const y=yearOf(w);return y!==null&&decadeOf(y)===d}).length;
+        const no=pool.filter(w=>{const y=yearOf(w);return y!==null&&decadeOf(y)!==d}).length;
+        if(yes>0&&no>0)features.push({id:"decade:"+d,text:t("decade",{decade:d+"s"}),test:w=>{const y=yearOf(w);return y!==null&&decadeOf(y)===d},yes,no});
+      }
+      return features.filter(f=>!asked.has(f.id)&&Math.min(f.yes,f.no)>=1);
+    };
+    function render(){
+      const count=candidates.length;
+      if(!count){$("game-panel").innerHTML='<p class="question">'+t("noCandidate")+'</p><button class="action" id="restart">'+t("restart")+'</button>';$("restart").onclick=()=>location.reload();return;}
+      if(count<=6){renderGuesses();return;}
+      const options=featureList(candidates).sort((a,b)=>Math.abs(a.yes-a.no)-Math.abs(b.yes-b.no));
+      if(!options.length){renderGuesses();return;}
+      const q=options[0];asked.add(q.id);questionCount++;
+      $("game-panel").innerHTML='<div class="progress">'+t("question")+' '+questionCount+' · '+t("remaining")+' '+count+'</div><h2 class="question">'+esc(q.text)+'</h2><div class="actions"><button class="action" id="yes">'+t("yes")+'</button><button class="action secondary" id="no">'+t("no")+'</button><button class="action secondary" id="unknown">'+t("unknown")+'</button></div><p class="hint">'+t("sourceNotice")+'</p>';
+      $("yes").onclick=()=>{candidates=candidates.filter(w=>q.test(w));render();};
+      $("no").onclick=()=>{candidates=candidates.filter(w=>!q.test(w));render();};
+      $("unknown").onclick=()=>render();
+    }
+    function renderGuesses(){
+      const list=[...candidates].sort((a,b)=>(yearOf(b)||0)-(yearOf(a)||0)).slice(0,24);
+      $("game-panel").innerHTML='<div class="progress">'+t("count",{count:questionCount})+' · '+t("remaining")+' '+candidates.length+'</div><h2 class="question">'+t("resultTitle")+'</h2><p class="message">'+t("resultNote")+'</p><div class="candidate-list" id="candidate-list"></div><button class="action secondary" id="restart" style="margin-top:18px">'+t("restart")+'</button>';
+      const wrap=$("candidate-list");
+      list.forEach(w=>{const b=document.createElement("button");b.className="candidate";b.innerHTML='<strong>'+esc(w.title_ja)+'</strong><small>'+esc(meta(w))+'</small>';b.onclick=()=>confirmGuess(w);wrap.appendChild(b);});
+      $("restart").onclick=()=>location.reload();
+    }
+    function confirmGuess(w){
+      $("game-panel").innerHTML='<div class="progress">'+t("remaining")+' '+candidates.length+'</div><h2 class="question">'+t("guessed")+'</h2><div class="candidate"><strong>'+esc(w.title_ja)+'</strong><small>'+esc(meta(w))+'</small></div><div class="actions" style="margin-top:18px"><button class="action" id="correct">'+t("correct")+'</button><button class="action secondary" id="wrong">'+t("incorrect")+'</button></div>';
+      $("correct").onclick=()=>{$("game-panel").innerHTML='<h2 class="question">'+t("correct")+'</h2><button class="action" id="again">'+t("restart")+'</button>';$("again").onclick=()=>location.reload();};
+      $("wrong").onclick=()=>{candidates=candidates.filter(x=>x.id!==w.id);renderGuesses();};
+    }
+    render();
+  }
+  function renderReverse(works){
+    const target=works[Math.floor(Math.random()*works.length)];
+    let questionCount=0;
+    $("game-panel").innerHTML='<div class="progress">'+t("selected")+'</div><p class="question">'+t("reversePrompt")+'</p><form class="text-question" id="ask-form"><input id="ask-input" type="text" maxlength="180" required placeholder="'+esc(t("titlePlaceholder"))+'"><button class="action" type="submit">'+t("ask")+'</button></form><p class="hint">'+t("hint")+'</p><div class="answer-log" id="answer-log"></div><div class="actions" style="margin-top:20px"><button class="action secondary" id="give-up">'+(lang==="ja"?"答えを見る":"Reveal answer")+'</button><button class="action secondary" id="restart">'+t("restart")+'</button></div>';
+    $("ask-form").addEventListener("submit",e=>{
+      e.preventDefault();const q=$("ask-input").value.trim();if(!q)return;
+      const result=answerQuestion(target,q);
+      questionCount++;
+      const item=document.createElement("div");item.className="answer-item";
+      const qEl=document.createElement("strong");qEl.textContent=q;
+      const aEl=document.createElement("span");aEl.textContent=result;
+      item.append(qEl,aEl);$("answer-log").prepend(item);$("ask-input").value="";$("ask-input").focus();
+    });
+    $("give-up").onclick=()=>{$("game-panel").innerHTML='<h2 class="question">'+esc(target.title_ja)+'</h2><p class="message">'+esc(meta(target))+'</p><button class="action" id="again">'+t("restart")+'</button>';$("again").onclick=()=>location.reload();};
+    $("restart").onclick=()=>location.reload();
+  }
+  function answerQuestion(w,q){
+    const s=q.toLowerCase(),y=yearOf(w);
+    const answer=(v)=>v===true?t("answerYes"):v===false?t("answerNo"):t("answerUnknown");
+    const formats=[["TV",/テレビ|tv|tvアニメ|放送作品/],["MOVIE",/劇場|映画|movie/],["OVA",/ova|オリジナルビデオ/],["SPECIAL",/スペシャル|特別番組|special/]];
+    for(const [f,re] of formats)if(re.test(s))return answer(w.format?w.format===f:null);
+    const decadeMatch=s.match(/(19|20)\d0年代|(19|20)\d{2}年代/);
+    if(decadeMatch){const d=Number(decadeMatch[0].match(/\d{4}/)?.[0]||decadeMatch[0].match(/\d{3}/)?.[0]);const decade=decadeMatch[0].includes("年代")?Math.floor(d/10)*10:d;return y===null?t("answerUnknown"):answer(decadeOf(y)===decade);}
+    const yearMatch=s.match(/(19|20)\d{2}年/);
+    if(yearMatch)return y===null?t("answerUnknown"):answer(y===Number(yearMatch[0].slice(0,4)));
+    const episodeMatch=s.match(/(\d+)話/);
+    if(episodeMatch)return w.episodes==null?t("answerUnknown"):answer(w.episodes===Number(episodeMatch[1]));
+    if(/何年|いつ.*公開|いつ.*放送|公開年|放送年/.test(s))return y===null?t("unknownYear"):(lang==="ja"?y+"年":String(y));
+    if(/何話|話数|エピソード数/.test(s))return w.episodes==null?t("unknownEpisodes"):(lang==="ja"?w.episodes+"話":w.episodes+" episodes");
+    return t("unsupported");
+  }
+  loadWorks().then(works=>{
+    if(!works.length)throw new Error("empty");
+    if(isReverse)renderReverse(works);else renderAkinator(works);
+  }).catch(()=>showError(t("loadError")));
+})();
