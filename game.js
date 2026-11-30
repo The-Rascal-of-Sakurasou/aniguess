@@ -136,7 +136,7 @@
         const unknownPenalty=(candidates.length-known)/Math.max(1,candidates.length);
         const recentCount=recentFamilies.slice(-4).filter(f=>f===q.family).length;
         const immediateRepeat=recentFamilies.at(-1)===q.family?0.22:0;
-        const repetitionPenalty=Math.min(0.42,recentCount*0.11+immediateRepeat);
+        const repetitionPenalty=Math.min(0.55,recentCount*0.16+immediateRepeat);
         return {...q,score:balance-unknownPenalty*0.3-repetitionPenalty};
       }).sort((a,b)=>b.score-a.score);
       if(!ranked.length)return null;
