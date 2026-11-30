@@ -55,7 +55,7 @@ Wikidataの情報はMADB IDなどの識別子で照合し、タイトルだけ�
 
 - Dashboard: https://supabase.com/dashboard/project/ztyngkrthfwtguuoxrwg
 - Project URL: https://ztyngkrthfwtguuoxrwg.supabase.co
-- Edge Function: `sync-madb-catalog`
+- Edge Functions: `sync-madb-catalog`, `sync-wikidata-enrichment`
 
 ### 認証・管理
 
@@ -67,9 +67,11 @@ Wikidataの情報はMADB IDなどの識別子で照合し、タイトルだけ�
 
 ### MADBカタログ同期
 
-Edge Function `sync-madb-catalog` は、管理者として認証されたユーザーのみ実行できます。1回あたり最大50件を取得し、取得した作品情報を `anime_works` に登録・更新します。各MADB IDは `anime_work_sources` にも記録します。
+`sync-madb-catalog` は管理者のみ実行でき、1回あたり最大50件をMADBから取得します。取得した作品情報を `anime_works` に登録・更新し、各MADB IDを `anime_work_sources` に記録します。
 
-既存の情報を取得元の空欄で上書きしないようにし、出典が不明な段階では日本原産と断定しません。初回の全件同期は、管理画面からバッチ単位で実行します。
+`sync-wikidata-enrichment` は管理者のみ実行でき、1回あたり最大25件についてMADB IDを使ってWikidataと照合します。英語タイトル・公式サイト・公開日・話数など、既存データにない情報だけを補完します。Wikidataの画像ファイル名はライセンス確認用に記録し、確認前に作品画像として公開しません。
+
+既存の情報を取得元の空欄で上書きしないようにし、出典が不明な段階では日本原産と断定しません。同期は管理画面からバッチ単位で実行します。
 
 ## 現在のデータ状況
 
@@ -91,8 +93,10 @@ Edge Function `sync-madb-catalog` は、管理者として認証されたユー�
 - [x] 管理画面・同期操作画面
 - [x] 出典ID対応表の作成と既存325件の移行
 - [x] MADB同期時の出典ID対応表への記録
+- [x] Wikidata照合・情報補完Edge Function
+- [x] 管理画面のWikidata補完操作
 - [ ] MADB初回全件同期とデータ検証
-- [ ] Wikidataによる作品情報の補完
+- [ ] Wikidata補完の初回実行と検証
 - [ ] 画像の利用条件を確認できる取得元の整備
 - [ ] ジャンル・制作会社・人物・キャラクター情報の整備
 - [ ] 推理アルゴリズム
