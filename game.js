@@ -195,7 +195,7 @@
     const studioRows=w.anime_work_studios||[];
     if(/制作会社|制作スタジオ|studio|production company/.test(s)){const term=s.match(/[「『]([^」』]+)[」』]/)?.[1];return studioRows.length&&term?answer(studioRows.some(x=>(x.studio?.name||"").toLowerCase().includes(term.toLowerCase()))):t("answerUnknown");}
     const characterRows=w.anime_work_characters||[];
-    if(/キャラクター|登場人物|character/.test(s)){const term=s.match(/[「『]([^」』]+)[」』]/)?.[1];return characterRows.length&&term?answer(characterRows.some(x=>((x.character?.name_ja||x.character?.name_en||"").toLowerCase().includes(term.toLowerCase()))):t("answerUnknown");}
+    if(/キャラクター|登場人物|character/.test(s)){const term=s.match(/[「『]([^」』]+)[」』]/)?.[1];return characterRows.length&&term?answer(characterRows.some(x=>String(x.character?.name_ja||x.character?.name_en||"").toLowerCase().includes(term.toLowerCase()))):t("answerUnknown");}
     if(/日本で制作|日本制作|日本の作品|produced in japan/.test(s))return typeof w.is_japanese_origin==="boolean"?answer(w.is_japanese_origin):t("answerUnknown");
     if(/制作国|原産国|country of origin/.test(s))return w.country_of_origin||t("answerUnknown");
     if(/公開状態|放送状態|status/.test(s))return w.status||t("answerUnknown");
