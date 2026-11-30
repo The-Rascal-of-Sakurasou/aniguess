@@ -172,6 +172,38 @@
       for(const country of countries)add("country:"+country,"origin-country",lang==="ja"?"主な制作国は"+country+"ですか？":"Is its country of origin "+country+"?",w=>w.country_of_origin?w.country_of_origin===country:null);
       const genres=[...new Set(pool.flatMap(w=>(w.anime_work_genres||[]).map(x=>x.genre?.name_ja||x.genre?.name_en).filter(Boolean)))];
       for(const genre of genres)add("genre:"+genre,"genre",lang==="ja"?"ジャンルに「"+genre+"」が含まれますか？":"Does it include the genre "+genre+"?",w=>{const a=w.anime_work_genres||[];return a.length?a.some(x=>(x.genre?.name_ja||x.genre?.name_en)===genre):null;});
+      // Genre taxonomy: ask across distinct genre categories so the game does not
+      // treat every genre as one repetitive question family.
+      const genreCategories=[...new Set(pool.flatMap(w=>(w.anime_work_genres||[]).map(x=>x.genre?.category).filter(Boolean)))];
+      for(const category of genreCategories){
+        const label=category==="main"?(lang==="ja"?"主要ジャンル":"main genre"):category==="sub"?(lang==="ja"?"サブジャンル":"subgenre"):category==="theme"?(lang==="ja"?"テーマ・要素":"theme"):category;
+        add("genre-category:"+category,"genre-category:"+category,lang==="ja"?"作品の"+label+"に該当する要素がありますか？":"Does it have a "+label+" classification?",w=>(w.anime_work_genres||[]).some(x=>x.genre?.category===category));
+      }
+      // Source material and catalogue tags are optional metadata. Only create
+      // questions when the corresponding values are actually present.
+      const sourceLabels={ORIGINAL:lang==="ja"?"オリジナル作品":"original anime",MANGA:lang==="ja"?"漫画原作":"manga",NOVEL:lang==="ja"?"小説原作":"novel",LIGHT_NOVEL:lang==="ja"?"ライトノベル原作":"light novel",GAME:lang==="ja"?"ゲーム原作":"game",VISUAL_NOVEL:lang==="ja"?"ビジュアルノベル原作":"visual novel",WEB_NOVEL:lang==="ja"?"ウェブ小説原作":"web novel",OTHER:lang==="ja"?"その他の原作":"other source"};
+      const sources=[...new Set(pool.map(w=>w.source_payload?.source||w.source_payload?.source_material).filter(v=>typeof v==="string"&&v.trim()))];
+      for(const source of sources){
+        const key=String(source).toUpperCase().replace(/[ -]/g,"_");
+        const label=sourceLabels[key]||source;
+        add("source-material:"+key,"source-material",lang==="ja"?"原作・企画の種類は「"+label+"」ですか？":"Is its source material "+label+"?",w=>{const v=w.source_payload?.source||w.source_payload?.source_material;return typeof v==="string"?v.toUpperCase().replace(/[ -]/g,"_")===key:null;});
+      }
+      const readTags=w=>{
+        const raw=w.source_payload?.tags||w.source_payload?.tag_entries||w.source_payload?.themes||[];
+        return Array.isArray(raw)?raw.map(x=>typeof x==="string"?{name:x,category:"theme"}:{name:x?.name||x?.name_ja||x?.name_en,category:x?.category||x?.type||"theme"}).filter(x=>x.name):[];
+      };
+      const tags=[...new Map(pool.flatMap(readTags).map(x=>[String(x.category)+"|"+String(x.name),x])).values()];
+      const tagFamily=category=>{
+        const c=String(category||"").toLowerCase();
+        if(/demographic|target|audience|対象/.test(c))return "audience";
+        if(/setting|場所|舞台/.test(c))return "setting";
+        if(/theme|テーマ|tag|トピック/.test(c))return "theme";
+        return "tag:"+c;
+      };
+      for(const tag of tags){
+        const family=tagFamily(tag.category);
+        add("tag:"+tag.category+":"+tag.name,family,lang==="ja"?"「"+tag.name+"」という要素・設定がありますか？":"Does it include the element \""+tag.name+"\"?",w=>{const found=readTags(w);return found.length?found.some(x=>x.name===tag.name&&x.category===tag.category):null;});
+      }
       const studios=[...new Set(pool.flatMap(w=>(w.anime_work_studios||[]).map(x=>x.studio?.name).filter(Boolean)))];
       for(const studio of studios)add("studio:"+studio,"studio",lang==="ja"?"制作会社に「"+studio+"」が含まれますか？":"Was it produced by "+studio+"?",w=>{const a=w.anime_work_studios||[];return a.length?a.some(x=>x.studio?.name===studio):null;});
       const staffGroups=[
