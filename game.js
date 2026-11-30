@@ -282,7 +282,7 @@
       probablyYes:{true:0.15,false:0.075,unknown:0.20},
       no:{true:0.025,false:0.60,unknown:0.20},
       probablyNo:{true:0.025,false:0.10,unknown:0.20},
-      unknown:{true:0.05,false:0.05,unknown:0.20}
+      unknown:{true:0.20,false:0.20,unknown:0.20}
     };
     function chooseQuestion(options){
       const entropy=weights=>{
