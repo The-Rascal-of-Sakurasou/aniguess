@@ -172,12 +172,19 @@
       const studios=[...new Set(pool.flatMap(w=>(w.anime_work_studios||[]).map(x=>x.studio?.name).filter(Boolean)))];
       for(const studio of studios)add("studio:"+studio,"studio",lang==="ja"?"制作会社に「"+studio+"」が含まれますか？":"Was it produced by "+studio+"?",w=>{const a=w.anime_work_studios||[];return a.length?a.some(x=>x.studio?.name===studio):null;});
       const staffGroups=[
-        {id:"director",pattern:/(?<!美術)監督|director/i,ja:"監督",en:"director"},
+        {id:"director",pattern:/(?<!美術)(?:総)?監督|director/i,ja:"監督",en:"director"},
         {id:"music",pattern:/音楽|music|composer/i,ja:"音楽担当",en:"music composer"},
         {id:"series-composition",pattern:/シリーズ構成|series composition/i,ja:"シリーズ構成",en:"series composition"},
-        {id:"character-design",pattern:/キャラクターデザイン|character design/i,ja:"キャラクターデザイン",en:"character design"},
+        {id:"character-design",pattern:/キャラクターデザイン|character design/i,ja:"キャラクターデザイン",en:"character designer"},
         {id:"original-work",pattern:/原作|原案|原作者|原著|original work|original story/i,ja:"原作・原案",en:"original work"},
-        {id:"art-direction",pattern:/美術監督|art director/i,ja:"美術監督",en:"art director"}
+        {id:"art-direction",pattern:/美術監督|美術監修|art director/i,ja:"美術監督",en:"art director"},
+        {id:"screenplay",pattern:/脚本|シナリオ|screenplay|writer/i,ja:"脚本",en:"screenwriter"},
+        {id:"animation-direction",pattern:/作画監督|総作画監督|animation director/i,ja:"作画監督",en:"animation director"},
+        {id:"producer",pattern:/プロデューサー|producer/i,ja:"プロデューサー",en:"producer"},
+        {id:"series-director",pattern:/シリーズディレクター|チーフディレクター|series director/i,ja:"シリーズディレクター",en:"series director"},
+        {id:"editing",pattern:/編集|editor/i,ja:"編集",en:"editor"},
+        {id:"art-design",pattern:/美術設定|美術デザイン|art design/i,ja:"美術設定・美術デザイン",en:"art design"},
+        {id:"storyboard",pattern:/絵コンテ|コンテ|storyboard/i,ja:"絵コンテ",en:"storyboard artist"}
       ];
       for(const group of staffGroups){
         const names=[...new Set(pool.flatMap(w=>(Array.isArray(w.source_payload?.staff_entries)?w.source_payload.staff_entries:[]).filter(x=>x&&x.name&&group.pattern.test(x.role||"")).map(x=>x.name.trim()).filter(Boolean)))];
@@ -283,10 +290,9 @@
   function renderReverse(works){
     const target=works[Math.floor(Math.random()*works.length)];
     let questionCount=0;
-    const maxQuestions=20;
     $("game-panel").innerHTML=chatHeader(t("modeReverse"))+'<div class="chat-stream" id="chat-stream">'+botMessage(t("reversePrompt"))+'</div><div class="chat-controls"><form class="chat-composer" id="ask-form"><input id="ask-input" type="text" maxlength="180" required placeholder="'+esc(t("titlePlaceholder"))+'"><button class="action" type="submit">'+t("ask")+'</button></form><div class="chat-tools"><button class="action secondary" id="give-up">'+(lang==="ja"?"答えを見る":"Reveal answer")+'</button><button class="action secondary" id="restart">'+t("restart")+'</button></div><p class="chat-hint">'+t("hint")+'</p></div>';
     $("ask-form").addEventListener("submit",e=>{
-      e.preventDefault();const q=$("ask-input").value.trim();if(!q||questionCount>=maxQuestions)return;
+      e.preventDefault();const q=$("ask-input").value.trim();if(!q)return;
       const result=answerQuestion(target,q);
       questionCount++;
       const stream=$("chat-stream");const user=document.createElement("div");user.className="chat-row user";const userBubble=document.createElement("div");userBubble.className="chat-bubble";userBubble.textContent=q;user.appendChild(userBubble);const bot=document.createElement("div");bot.className="chat-row bot";const avatar=document.createElement("div");avatar.className="chat-mini-avatar";avatar.textContent="A";const bubble=document.createElement("div");bubble.className="chat-bubble";bubble.textContent=result;bot.append(avatar,bubble);stream.append(user,bot);stream.scrollTop=stream.scrollHeight;$("ask-input").value="";
