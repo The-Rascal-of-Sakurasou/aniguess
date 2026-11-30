@@ -117,7 +117,7 @@
   }
   function showError(message){$("game-panel").innerHTML='<p class="message" role="alert">'+esc(message)+'</p><button class="action secondary" id="retry">'+(lang==="ja"?"再読み込み":"Reload")+'</button>';$("retry").onclick=()=>location.reload();}
   function renderAkinator(works){
-    let candidates=[...works],asked=new Set(),questionCount=0;
+    let candidates=[...works],asked=new Set(),questionCount=0,chatHistory=[];
     const featureList=(pool)=>{
       const features=[];
       for(const f of ["TV","MOVIE","OVA","SPECIAL"]){
@@ -144,11 +144,11 @@
       if(count<=6){renderGuesses();return;}
       const options=featureList(candidates).sort((a,b)=>Math.abs(a.yes-a.no)-Math.abs(b.yes-b.no));
       if(!options.length){renderGuesses();return;}
-      const q=options[0];asked.add(q.id);questionCount++;
-      $("game-panel").innerHTML=chatHeader(t("modeAkinator"))+'<div class="chat-stream">'+chatProgress(t("question"),questionCount,12)+botMessage(esc(q.text))+'</div><div class="chat-controls"><div class="chat-answer-list"><button class="action" id="yes">'+t("yes")+'</button><button class="action secondary" id="no">'+t("no")+'</button><button class="action secondary" id="unknown">'+t("unknown")+'</button></div><p class="chat-hint">'+t("sourceNotice")+'</p></div>';
-      $("yes").onclick=()=>{candidates=candidates.filter(w=>q.test(w)!==false);render();};
-      $("no").onclick=()=>{candidates=candidates.filter(w=>q.test(w)!==true);render();};
-      $("unknown").onclick=()=>render();
+      const q=options[0];asked.add(q.id);questionCount++;chatHistory.push({role:"bot",text:q.text});
+      $("game-panel").innerHTML=chatHeader(t("modeAkinator"))+'<div class="chat-stream">'+chatProgress(t("question"),questionCount,12)+chatHistory.map(m=>m.role==="user"?userMessage(esc(m.text)):botMessage(esc(m.text))).join("")+'</div><div class="chat-controls"><div class="chat-answer-list"><button class="action" id="yes">'+t("yes")+'</button><button class="action secondary" id="no">'+t("no")+'</button><button class="action secondary" id="unknown">'+t("unknown")+'</button></div><p class="chat-hint">'+t("sourceNotice")+'</p></div>';
+      $("yes").onclick=()=>{chatHistory.push({role:"user",text:t("yes")});candidates=candidates.filter(w=>q.test(w)!==false);render();};
+      $("no").onclick=()=>{chatHistory.push({role:"user",text:t("no")});candidates=candidates.filter(w=>q.test(w)!==true);render();};
+      $("unknown").onclick=()=>{chatHistory.push({role:"user",text:t("unknown")});render();};
     }
     function renderGuesses(offset=0){
       const list=[...candidates].sort((a,b)=>a.title_ja.localeCompare(b.title_ja,"ja")).slice(offset,offset+24);
