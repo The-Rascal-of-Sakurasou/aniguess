@@ -112,6 +112,6 @@ Project ID: `ztyngkrthfwtguuoxrwg`
 - [ ] MADB全件同期とデータ検証
 - [ ] Wikidata補完の実行と検証
 - [ ] ジャンル・制作会社・人物・キャラクター情報の整備
-- [x] AniList APIによる作品画像のオンデマンド取得
+- [x] AniList APIを使用しない方針に変更
 - [ ] 推理アルゴリズムの精度改善
 - [ ] 実機・ブラウザでのゲーム動作テスト
