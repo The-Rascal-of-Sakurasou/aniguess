@@ -140,7 +140,7 @@
     };
     function render(){
       const count=candidates.length;
-      if(!count){$("game-panel").innerHTML='<p class="question">'+t("noCandidate")+'</p><button class="action" id="restart">'+t("restart")+'</button>';$("restart").onclick=()=>location.reload();return;}
+      if(!count){$("game-panel").innerHTML=chatHeader(t("modeAkinator"))+'<div class="chat-stream">'+botMessage(t("noCandidate"))+'</div><div class="chat-controls"><button class="action" id="restart">'+t("restart")+'</button></div>';$("restart").onclick=()=>location.reload();return;}
       if(count<=6){renderGuesses();return;}
       const options=featureList(candidates).sort((a,b)=>Math.abs(a.yes-a.no)-Math.abs(b.yes-b.no));
       if(!options.length){renderGuesses();return;}
@@ -162,7 +162,7 @@
     function confirmGuess(w){
       $("game-panel").innerHTML=chatHeader(t("modeAkinator"))+'<div class="chat-stream">'+botMessage(t("guessed"))+userMessage('<strong>'+esc(w.title_ja)+'</strong><span class="chat-meta">'+esc(meta(w))+'</span>')+'<div class="candidate-image chat-image" id="candidate-image"></div></div><div class="chat-controls"><div class="chat-answer-list"><button class="action" id="correct">'+t("correct")+'</button><button class="action secondary" id="wrong">'+t("incorrect")+'</button></div></div>';
       renderAniListCover("candidate-image",w.title_ja);
-      $("correct").onclick=()=>{$("game-panel").innerHTML='<h2 class="question">'+t("correct")+'</h2><button class="action" id="again">'+t("restart")+'</button>';$("again").onclick=()=>location.reload();};
+      $("correct").onclick=()=>{$("game-panel").innerHTML=chatHeader(t("modeAkinator"))+'<div class="chat-stream">'+botMessage(t("correct"))+'</div><div class="chat-controls"><button class="action" id="again">'+t("restart")+'</button></div>';$("again").onclick=()=>location.reload();};
       $("wrong").onclick=()=>{candidates=candidates.filter(x=>x.id!==w.id);renderGuesses();};
     }
     render();
