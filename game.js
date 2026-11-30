@@ -104,7 +104,7 @@
         if(asked.has(id))return;
         let yes=0,no=0,yesWeight=0,noWeight=0,unknownWeight=0;
         for(const w of pool){
-          const v=test(w),weight=Math.exp(Math.max(-8,Math.min(8,(candidateScores.get(w.id)||0)*0.35)));
+          const v=test(w),weight=Math.exp(Math.max(-20,Math.min(0,candidateScores.get(w.id)||0)));
           if(v===true){yes++;yesWeight+=weight;}
           else if(v===false){no++;noWeight+=weight;}
           else unknownWeight+=weight;
@@ -203,10 +203,12 @@
       if(!q){renderGuesses();return;}
       asked.add(q.id);recentFamilies.push(q.family);questionCount++;chatHistory.push({role:"bot",text:q.text});
       $("game-panel").innerHTML=chatHeader(t("modeAkinator"))+'<div class="chat-stream">'+chatProgress(t("question"),questionCount,20)+chatHistory.map(m=>m.role==="user"?userMessage(esc(m.text)):botMessage(esc(m.text))).join("")+'</div><div class="chat-controls"><div class="chat-answer-list"><button class="action" id="yes">'+t("yes")+'</button><button class="action secondary" id="probably-yes">'+t("probablyYes")+'</button><button class="action secondary" id="no">'+t("no")+'</button><button class="action secondary" id="probably-no">'+t("probablyNo")+'</button><button class="action secondary" id="unknown">'+t("unknown")+'</button></div><p class="chat-hint">'+t("sourceNotice")+'</p></div>';
-      $("yes").onclick=()=>{chatHistory.push({role:"user",text:t("yes")});candidates=candidates.filter(w=>{const v=q.test(w);candidateScores.set(w.id,(candidateScores.get(w.id)||0)+(v===true?2:v===null?0.25:-1));return v!==false;});render();};
-      $("no").onclick=()=>{chatHistory.push({role:"user",text:t("no")});candidates=candidates.filter(w=>{const v=q.test(w);candidateScores.set(w.id,(candidateScores.get(w.id)||0)+(v===false?2:v===null?0.25:-1));return v!==true;});render();};
-      $("probably-yes").onclick=()=>{chatHistory.push({role:"user",text:t("probablyYes")});candidates.forEach(w=>{const v=q.test(w);candidateScores.set(w.id,(candidateScores.get(w.id)||0)+(v===true?1:v===null?0.25:-0.5));});render();};
-      $("probably-no").onclick=()=>{chatHistory.push({role:"user",text:t("probablyNo")});candidates.forEach(w=>{const v=q.test(w);candidateScores.set(w.id,(candidateScores.get(w.id)||0)+(v===false?1:v===null?0.25:-0.5));});render();};
+      // Candidate scores are log-likelihoods. Certain answers strongly
+      // reject contradictions; probable answers update the posterior softly.
+      $("yes").onclick=()=>{chatHistory.push({role:"user",text:t("yes")});candidates=candidates.filter(w=>{const v=q.test(w);if(v===false)return false;if(v===true)candidateScores.set(w.id,(candidateScores.get(w.id)||0)+Math.log(0.95));return true;});render();};
+      $("no").onclick=()=>{chatHistory.push({role:"user",text:t("no")});candidates=candidates.filter(w=>{const v=q.test(w);if(v===true)return false;if(v===false)candidateScores.set(w.id,(candidateScores.get(w.id)||0)+Math.log(0.95));return true;});render();};
+      $("probably-yes").onclick=()=>{chatHistory.push({role:"user",text:t("probablyYes")});candidates.forEach(w=>{const v=q.test(w);if(v!==null)candidateScores.set(w.id,(candidateScores.get(w.id)||0)+Math.log(v===true?0.65:0.35));});render();};
+      $("probably-no").onclick=()=>{chatHistory.push({role:"user",text:t("probablyNo")});candidates.forEach(w=>{const v=q.test(w);if(v!==null)candidateScores.set(w.id,(candidateScores.get(w.id)||0)+Math.log(v===false?0.65:0.35));});render();};
       $("unknown").onclick=()=>{chatHistory.push({role:"user",text:t("unknown")});render();};
     }
     function renderGuesses(offset=0){
