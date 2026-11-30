@@ -71,7 +71,7 @@
   function yearOf(w){const m=String(w.start_date||"").match(/^(\d{4})/);return m?Number(m[1]):null;}
   function decadeOf(y){return Math.floor(y/10)*10;}
   function meta(w){const y=yearOf(w);return [formatNames[w.format]||w.format||"—",y?y+(lang==="ja"?"年":"") : t("noYear")].join(" / ");}
-  function normalizeTitle(value){return String(value||"").normalize("NFKC").toLocaleLowerCase().replace(/\\s/g,"").replace(/[　・:：!！?？'’"「」『』（）()\\[\\]【】,.，．\\-‐ー]/g,"");}
+  function normalizeTitle(value){return String(value||"").normalize("NFKC").toLocaleLowerCase().replace(/[\s　・:：!！?？'’"「」『』（）()【】,.，．ー-]/g,"");}
   async function findAniListCover(title){
     const key=normalizeTitle(title);
     if(!key)return null;
