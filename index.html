@@ -66,6 +66,7 @@ en:{lead:"Identify anime titles from their cover images.<br>Free to play. No acc
 };
 let language="ja",works=[],score=0,questionCount=0,currentQuestion=null,answered=false,hintIndex=0,usedTargets=new Set();
 const imageCache=new Map();
+let lastAniListRequestAt=0;
 function t(key,vars={}){let value=text[language][key]||text.ja[key]||key;for(const [name,replacement] of Object.entries(vars))value=value.replace("{"+name+"}",String(replacement));return value;}
 function setLanguage(next){language=next==="en"?"en":"ja";document.documentElement.lang=language;document.querySelectorAll("[data-lang]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.lang===language)));document.querySelectorAll("[data-i18n]").forEach(el=>{el.innerHTML=t(el.dataset.i18n);});try{localStorage.setItem("aniguess-language",language);}catch(_){}if(currentQuestion){renderQuestionText();[...$("answers").children].forEach((button,index)=>{button.textContent=displayTitle(currentQuestion.options[index]);});if(answered){const correct=currentQuestion.target.id===currentQuestion.options.find((work,index)=>$("answers").children[index]?.classList.contains("correct"))?.id;$("feedback").textContent=correct?t("correct"):t("incorrect",{title:displayTitle(currentQuestion.target)});}}}
 function normalizeTitle(v){return String(v||"").normalize("NFKC").toLocaleLowerCase().replace(/[\s　・:：!！?？'’"「」『』（）()［］\[\]【】,.，．\-‐ー]/g,"");}
@@ -73,7 +74,25 @@ function displayTitle(w){return language==="en"?(w.title_en||w.title_romaji||w.t
 function shuffle(items){const a=items.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
 function showOnly(section){["home","loading","play","error"].forEach(id=>$(id).classList.toggle("hidden",id!==section));}
 async function loadWorks(){if(works.length)return works;const {data,error}=await supabase.from("anime_works").select("id,title_ja,title_en,title_romaji,title_native,synonyms,format,start_date,episodes").in("format",["TV","MOVIE","OVA"]).neq("content_review_status","excluded").order("title_ja",{ascending:true}).limit(1000);if(error)throw error;const seen=new Set();works=(data||[]).filter(w=>{const k=normalizeTitle(w.title_ja);if(!k||seen.has(k))return false;seen.add(k);return true;});if(works.length<4)throw new Error("NO_WORKS");return works;}
-async function findAniListImage(work){if(imageCache.has(work.id))return imageCache.get(work.id);const queries=[...new Set([work.title_ja,work.title_native,work.title_romaji,work.title_en].filter(Boolean))];const query=["query ($search: String) { Page(page: 1, perPage: 10) { media(search: $search, type: ANIME, isAdult: false) { id title { romaji english native } synonyms coverImage { extraLarge large } } } }"].join("");for(const search of queries.slice(0,3)){const response=await fetch(ANILIST_ENDPOINT,{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({query,variables:{search}})});if(response.status===429)throw new Error("RATE_LIMIT:"+Number(response.headers.get("Retry-After")||30));if(!response.ok)continue;const payload=await response.json();const results=payload?.data?.Page?.media||[];const target=normalizeTitle(search);const exact=results.find(item=>[item.title?.native,item.title?.romaji,item.title?.english,...(item.synonyms||[])].some(name=>normalizeTitle(name)===target));if(exact?.coverImage?.extraLarge||exact?.coverImage?.large){const image=exact.coverImage.extraLarge||exact.coverImage.large;imageCache.set(work.id,image);return image;}}imageCache.set(work.id,null);return null;}
+async function findAniListImage(work){
+if(imageCache.has(work.id))return imageCache.get(work.id);
+const search=work.title_ja||work.title_native||work.title_romaji||work.title_en;
+if(!search)return null;
+const delay=Math.max(0,2200-(Date.now()-lastAniListRequestAt));
+if(delay)await new Promise(resolve=>setTimeout(resolve,delay));
+lastAniListRequestAt=Date.now();
+const query="query ($search: String) { Page(page: 1, perPage: 10) { media(search: $search, type: ANIME, isAdult: false) { id title { romaji english native } synonyms coverImage { extraLarge large } } } }";
+const response=await fetch(ANILIST_ENDPOINT,{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({query,variables:{search}})});
+if(response.status===429)throw new Error("RATE_LIMIT:"+Number(response.headers.get("Retry-After")||30));
+if(!response.ok){imageCache.set(work.id,null);return null;}
+const payload=await response.json();
+const results=payload?.data?.Page?.media||[];
+const target=normalizeTitle(search);
+const exact=results.find(item=>[item.title?.native,item.title?.romaji,item.title?.english,...(item.synonyms||[])].some(name=>normalizeTitle(name)===target));
+const image=exact?.coverImage?.extraLarge||exact?.coverImage?.large||null;
+imageCache.set(work.id,image);
+return image;
+}
 function randomOptions(target){const key=normalizeTitle(target.title_ja);const others=works.filter(w=>normalizeTitle(w.title_ja)!==key);return shuffle([target,...shuffle(others).slice(0,3)]);}
 function renderQuestionText(){$("questionNumber").textContent=String(questionCount);$("score").textContent=String(score);$("questionTitle").textContent=t("questionTitle");}
 async function prepareQuestion(){showOnly("loading");$("start").disabled=true;try{await loadWorks();const pool=shuffle(works.filter(w=>!usedTargets.has(w.id)));let target=null,image=null;for(const candidate of pool.slice(0,8)){const found=await findAniListImage(candidate);if(found){target=candidate;image=found;break;}}if(!target)throw new Error("NO_IMAGE");usedTargets.add(target.id);currentQuestion={target,image,options:randomOptions(target)};answered=false;hintIndex=0;questionCount++;renderQuestion();showOnly("play");}catch(error){showOnly("error");if(error.message==="NO_WORKS")$("errorText").textContent=t("noWorks");else if(error.message==="NO_IMAGE")$("errorText").textContent=t("noImage");else if(error.message?.startsWith("RATE_LIMIT:"))$("errorText").textContent="AniList APIのリクエスト制限に達しました。約"+error.message.split(":")[1]+"秒後に再試行してください。";else $("errorText").textContent=t("dataError");}finally{$("start").disabled=false;}}
