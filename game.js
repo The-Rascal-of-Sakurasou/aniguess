@@ -80,13 +80,13 @@
       const features=[];
       for(const f of ["TV","MOVIE","OVA","SPECIAL"]){
         const yes=pool.filter(w=>w.format===f).length, no=pool.filter(w=>w.format&&w.format!==f).length;
-        if(yes>0&&no>0) features.push({id:"format:"+f,text:t("format"+f),test:w=>w.format===f,yes,no});
+        if(yes>0&&no>0) features.push({id:"format:"+f,text:t("format"+f),test:w=>w.format ? w.format===f : null,yes,no});
       }
       const decades=[...new Set(pool.map(w=>yearOf(w)).filter(Boolean).map(decadeOf))].sort((a,b)=>a-b);
       for(const d of decades){
         const yes=pool.filter(w=>{const y=yearOf(w);return y!==null&&decadeOf(y)===d}).length;
         const no=pool.filter(w=>{const y=yearOf(w);return y!==null&&decadeOf(y)!==d}).length;
-        if(yes>0&&no>0)features.push({id:"decade:"+d,text:t("decade",{decade:d+"s"}),test:w=>{const y=yearOf(w);return y!==null&&decadeOf(y)===d},yes,no});
+        if(yes>0&&no>0)features.push({id:"decade:"+d,text:t("decade",{decade:d+"s"}),test:w=>{const y=yearOf(w);return y===null?null:decadeOf(y)===d},yes,no});
       }
       return features.filter(f=>!asked.has(f.id)&&Math.min(f.yes,f.no)>=1);
     };
@@ -98,8 +98,8 @@
       if(!options.length){renderGuesses();return;}
       const q=options[0];asked.add(q.id);questionCount++;
       $("game-panel").innerHTML='<div class="progress">'+t("question")+' '+questionCount+' · '+t("remaining")+' '+count+'</div><h2 class="question">'+esc(q.text)+'</h2><div class="actions"><button class="action" id="yes">'+t("yes")+'</button><button class="action secondary" id="no">'+t("no")+'</button><button class="action secondary" id="unknown">'+t("unknown")+'</button></div><p class="hint">'+t("sourceNotice")+'</p>';
-      $("yes").onclick=()=>{candidates=candidates.filter(w=>q.test(w));render();};
-      $("no").onclick=()=>{candidates=candidates.filter(w=>!q.test(w));render();};
+      $("yes").onclick=()=>{candidates=candidates.filter(w=>q.test(w)===true);render();};
+      $("no").onclick=()=>{candidates=candidates.filter(w=>q.test(w)===false);render();};
       $("unknown").onclick=()=>render();
     }
     function renderGuesses(){
