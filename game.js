@@ -240,16 +240,19 @@
         .sort((a,b)=>b.confidence-a.confidence);
       return { ...ranked[0], margin:ranked[0].confidence-ranked[1].confidence, knownEvidence:knownEvidenceCounts.get(ranked[0].work.id)||0 };
     }
-    const AUTO_GUESS_CONFIDENCE=0.85;
-    const MIN_INFORMATIVE_ANSWERS=3;
-    const MIN_TOP_KNOWN_EVIDENCE=2;
+    // Avoid premature guesses: require a very high posterior, a clear lead,
+    // and enough informative answers backed by known catalogue attributes.
+    const AUTO_GUESS_CONFIDENCE=0.95;
+    const AUTO_GUESS_MIN_MARGIN=0.30;
+    const MIN_INFORMATIVE_ANSWERS=4;
+    const MIN_TOP_KNOWN_EVIDENCE=3;
     function render(){
       if(!candidates.length){
         $("game-panel").innerHTML=chatHeader(t("modeAkinator"))+'<div class="chat-stream">'+botMessage(t("noCandidate"))+'</div><div class="chat-controls"><button class="action" id="restart">'+t("restart")+'</button></div>';
         $("restart").onclick=()=>location.reload();return;
       }
       const top=getTopConfidence();
-      if(top&&informativeAnswerCount>=MIN_INFORMATIVE_ANSWERS&&top.knownEvidence>=MIN_TOP_KNOWN_EVIDENCE&&top.confidence>=AUTO_GUESS_CONFIDENCE){
+      if(top&&informativeAnswerCount>=MIN_INFORMATIVE_ANSWERS&&top.knownEvidence>=MIN_TOP_KNOWN_EVIDENCE&&top.confidence>=AUTO_GUESS_CONFIDENCE&&top.margin>=AUTO_GUESS_MIN_MARGIN){
         confirmGuess(top.work,top.confidence);
         return;
       }
