@@ -231,7 +231,6 @@
       return { ...ranked[0], margin:ranked[0].confidence-ranked[1].confidence };
     }
     const AUTO_GUESS_CONFIDENCE=0.85;
-    const AUTO_GUESS_MARGIN=0.25;
     const MIN_INFORMATIVE_ANSWERS=3;
     function render(){
       if(!candidates.length){
@@ -239,7 +238,7 @@
         $("restart").onclick=()=>location.reload();return;
       }
       const top=getTopConfidence();
-      if(top&&informativeAnswerCount>=MIN_INFORMATIVE_ANSWERS&&top.confidence>=AUTO_GUESS_CONFIDENCE&&top.margin>=AUTO_GUESS_MARGIN){
+      if(top&&informativeAnswerCount>=MIN_INFORMATIVE_ANSWERS&&top.confidence>=AUTO_GUESS_CONFIDENCE){
         confirmGuess(top.work,top.confidence);
         return;
       }
