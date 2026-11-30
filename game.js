@@ -2,9 +2,6 @@
   "use strict";
   const SUPABASE_URL = "https://ztyngkrthfwtguuoxrwg.supabase.co";
   const SUPABASE_KEY = "sb_publishable_RY24JDRa3RjxyO55TS8TxA_DGcLIdV1";
-  const ANILIST_ENDPOINT = "https://graphql.anilist.co";
-  const anilistImageCache = new Map();
-  let lastAniListRequestAt = 0;
   const translations = {
     ja: {
       back:"トップへ戻る", loading:"作品データを読み込んでいます…", loadError:"作品データを読み込めませんでした。時間をおいて再読み込みしてください。",
@@ -77,37 +74,6 @@
   function decadeOf(y){return Math.floor(y/10)*10;}
   function meta(w){const y=yearOf(w);return [formatNames[w.format]||w.format||"—",y?y+(lang==="ja"?"年":"") : t("noYear")].join(" / ");}
   function normalizeTitle(value){return String(value||"").normalize("NFKC").toLocaleLowerCase().replace(/[\s　・:：!！?？'’"「」『』（）()【】,.，．ー-]/g,"");}
-  async function findAniListCover(title){
-    const key=normalizeTitle(title);
-    if(!key)return null;
-    if(anilistImageCache.has(key))return anilistImageCache.get(key);
-    const wait=Math.max(0,2200-(Date.now()-lastAniListRequestAt));
-    if(wait)await new Promise(resolve=>setTimeout(resolve,wait));
-    lastAniListRequestAt=Date.now();
-    const query="query ($search: String) { Page(page: 1, perPage: 10) { media(search: $search, type: ANIME, isAdult: false) { title { romaji english native } synonyms coverImage { extraLarge large } } } }";
-    const response=await fetch(ANILIST_ENDPOINT,{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({query,variables:{search:title}})});
-    if(response.status===429)throw new Error("AniList rate limit");
-    if(!response.ok){anilistImageCache.set(key,null);return null;}
-    const payload=await response.json();
-    const items=payload?.data?.Page?.media||[];
-    const match=items.find(item=>[item.title?.native,item.title?.romaji,item.title?.english,...(item.synonyms||[])].some(name=>normalizeTitle(name)===key));
-    const url=match?.coverImage?.extraLarge||match?.coverImage?.large||null;
-    anilistImageCache.set(key,url);
-    return url;
-  }
-  async function renderAniListCover(containerId,title){
-    const box=$(containerId);
-    if(!box)return;
-    box.textContent=t("loadingImage");
-    try{
-      const url=await findAniListCover(title);
-      box.replaceChildren();
-      if(!url){box.textContent=t("noImage");return;}
-      const img=document.createElement("img");
-      img.src=url;img.alt=title;img.loading="lazy";img.referrerPolicy="no-referrer";
-      box.appendChild(img);
-    }catch(_){box.textContent=t("noImage");}
-  }
   async function loadWorks(){
     const url=SUPABASE_URL+"/rest/v1/anime_works?select=id,title_ja,title_en,title_romaji,title_native,synonyms,format,status,season,season_year,start_date,end_date,episodes,duration_minutes,synopsis,country_of_origin,is_japanese_origin,official_site_url,anime_work_genres(genre:anime_genres(name_ja,name_en,category)),anime_work_studios(studio:anime_studios(name)),anime_work_characters(character:anime_characters(name_ja,name_en))&content_review_status=neq.excluded&order=title_ja.asc&limit=1000";
     const r=await fetch(url,{headers:{apikey:SUPABASE_KEY,Authorization:"Bearer "+SUPABASE_KEY}});
@@ -148,11 +114,11 @@
       const countries=[...new Set(pool.map(w=>w.country_of_origin).filter(Boolean))];
       for(const country of countries)add("country:"+country,"origin",lang==="ja"?"主な制作国は"+country+"ですか？":"Is its country of origin "+country+"?",w=>w.country_of_origin?w.country_of_origin===country:null);
       const genres=[...new Set(pool.flatMap(w=>(w.anime_work_genres||[]).map(x=>x.genre?.name_ja||x.genre?.name_en).filter(Boolean)))];
-      for(const genre of genres)add("genre:"+genre,"genre",lang==="ja"?"ジャンルに「"+genre+"」が含まれますか？":"Does it include the genre "+genre+"?",w=>(w.anime_work_genres||[]).some(x=>(x.genre?.name_ja||x.genre?.name_en)===genre));
+      for(const genre of genres)add("genre:"+genre,"genre",lang==="ja"?"ジャンルに「"+genre+"」が含まれますか？":"Does it include the genre "+genre+"?",w=>{const a=w.anime_work_genres||[];return a.length?a.some(x=>(x.genre?.name_ja||x.genre?.name_en)===genre):null;});
       const studios=[...new Set(pool.flatMap(w=>(w.anime_work_studios||[]).map(x=>x.studio?.name).filter(Boolean)))];
-      for(const studio of studios)add("studio:"+studio,"production",lang==="ja"?"制作会社に「"+studio+"」が含まれますか？":"Was it produced by "+studio+"?",w=>(w.anime_work_studios||[]).some(x=>x.studio?.name===studio));
+      for(const studio of studios)add("studio:"+studio,"production",lang==="ja"?"制作会社に「"+studio+"」が含まれますか？":"Was it produced by "+studio+"?",w=>{const a=w.anime_work_studios||[];return a.length?a.some(x=>x.studio?.name===studio):null;});
       const characters=[...new Set(pool.flatMap(w=>(w.anime_work_characters||[]).map(x=>x.character?.name_ja||x.character?.name_en).filter(Boolean)))];
-      for(const character of characters)add("character:"+character,"cast",lang==="ja"?"「"+character+"」というキャラクターが登場しますか？":"Does it feature the character "+character+"?",w=>(w.anime_work_characters||[]).some(x=>(x.character?.name_ja||x.character?.name_en)===character));
+      for(const character of characters)add("character:"+character,"cast",lang==="ja"?"「"+character+"」というキャラクターが登場しますか？":"Does it feature the character "+character+"?",w=>{const a=w.anime_work_characters||[];return a.length?a.some(x=>(x.character?.name_ja||x.character?.name_en)===character):null;});
       return features.filter(f=>{
         if(f.family==="release"){
           if(f.id.startsWith("year:")&&asked.has("decade:"+decadeOf(Number(f.id.slice(5)))))return false;
@@ -201,7 +167,6 @@
     }
     function confirmGuess(w){
       $("game-panel").innerHTML=chatHeader(t("modeAkinator"))+'<div class="chat-stream">'+botMessage(t("guessed"))+userMessage('<strong>'+esc(w.title_ja)+'</strong><span class="chat-meta">'+esc(meta(w))+'</span>')+'<div class="candidate-image chat-image" id="candidate-image"></div></div><div class="chat-controls"><div class="chat-answer-list"><button class="action" id="correct">'+t("correct")+'</button><button class="action secondary" id="wrong">'+t("incorrect")+'</button></div></div>';
-      renderAniListCover("candidate-image",w.title_ja);
       $("correct").onclick=()=>{$("game-panel").innerHTML=chatHeader(t("modeAkinator"))+'<div class="chat-stream">'+botMessage(t("correct"))+'</div><div class="chat-controls"><button class="action" id="again">'+t("restart")+'</button></div>';$("again").onclick=()=>location.reload();};
       $("wrong").onclick=()=>{candidates=candidates.filter(x=>x.id!==w.id);renderGuesses();};
     }
@@ -217,7 +182,7 @@
       questionCount++;
       const stream=$("chat-stream");const user=document.createElement("div");user.className="chat-row user";const userBubble=document.createElement("div");userBubble.className="chat-bubble";userBubble.textContent=q;user.appendChild(userBubble);const bot=document.createElement("div");bot.className="chat-row bot";const avatar=document.createElement("div");avatar.className="chat-mini-avatar";avatar.textContent="A";const bubble=document.createElement("div");bubble.className="chat-bubble";bubble.textContent=result;bot.append(avatar,bubble);stream.append(user,bot);stream.scrollTop=stream.scrollHeight;$("ask-input").value="";$("ask-input").focus();
     });
-    $("give-up").onclick=()=>{$("game-panel").innerHTML=chatHeader(t("modeReverse"))+'<div class="chat-stream">'+botMessage(lang==="ja"?"正解はこちらです。":"Here is the answer.")+userMessage('<strong>'+esc(target.title_ja)+'</strong><span class="chat-meta">'+esc(meta(target))+'</span>')+'<div class="candidate-image chat-image" id="reverse-image"></div></div><div class="chat-controls"><button class="action" id="again">'+t("restart")+'</button></div>';renderAniListCover("reverse-image",target.title_ja);$("again").onclick=()=>location.reload();};
+    $("give-up").onclick=()=>{$("game-panel").innerHTML=chatHeader(t("modeReverse"))+'<div class="chat-stream">'+botMessage(lang==="ja"?"正解はこちらです。":"Here is the answer.")+userMessage('<strong>'+esc(target.title_ja)+'</strong><span class="chat-meta">'+esc(meta(target))+'</span>')+'<div class="candidate-image chat-image" id="reverse-image"></div></div><div class="chat-controls"><button class="action" id="again">'+t("restart")+'</button></div>';$("again").onclick=()=>location.reload();};
     $("restart").onclick=()=>location.reload();
   }
   function answerQuestion(w,q){
