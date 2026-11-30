@@ -95,12 +95,13 @@
   function showError(message){$("game-panel").innerHTML='<p class="message" role="alert">'+esc(message)+'</p><button class="action secondary" id="retry">'+(lang==="ja"?"再読み込み":"Reload")+'</button>';$("retry").onclick=()=>location.reload();}
   function renderAkinator(works){
     const allWorks=[...works];
-    let candidates=[...allWorks],asked=new Set(),usedFamilies=new Set(),questionCount=0,chatHistory=[];
+    let candidates=[...allWorks],asked=new Set(),recentFamilies=[],questionCount=0,guessCount=0,chatHistory=[];
+    const maxQuestions=20,maxGuesses=3;
     const candidateScores=new Map(allWorks.map(w=>[w.id,0]));
     const featureList=(pool)=>{
       const features=[];
       const add=(id,family,text,test)=>{
-        if(asked.has(id)||usedFamilies.has(family))return;
+        if(asked.has(id))return;
         let yes=0,no=0,yesWeight=0,noWeight=0,unknownWeight=0;
         for(const w of pool){
           const v=test(w),weight=Math.exp(Math.max(-8,Math.min(8,(candidateScores.get(w.id)||0)*0.35)));
@@ -115,12 +116,18 @@
         add("format:"+f,"format",lang==="ja"?"作品形式は"+label+"ですか？":"Is the format "+label+"?",w=>w.format?w.format===f:null);
       }
       const years=[...new Set(pool.map(yearOf).filter(Boolean))].sort((a,b)=>a-b);
+      for(const year of years)add("year:"+year,"release-period",t("year",{year}),w=>yearOf(w)===null?null:yearOf(w)===year);
       const decades=[...new Set(years.map(decadeOf))].sort((a,b)=>a-b);
       for(const d of decades)add("decade:"+d,"release-period",t("decade",{decade:d+"s"}),w=>{const y=yearOf(w);return y===null?null:decadeOf(y)===d;});
       const yearThresholds=[...new Set([0.25,0.5,0.75].map(p=>Math.round(years[Math.min(years.length-1,Math.floor((years.length-1)*p))]/5)*5).filter(Boolean))];
       for(const threshold of yearThresholds){
         add("year-after:"+threshold,"release-period",t("yearAfter",{year:threshold}),w=>yearOf(w)===null?null:yearOf(w)>=threshold);
         add("year-before:"+threshold,"release-period",t("yearBefore",{year:threshold}),w=>yearOf(w)===null?null:yearOf(w)<=threshold);
+      }
+      if(years.length>=4){
+        const from=years[Math.floor((years.length-1)*0.25)],to=years[Math.floor((years.length-1)*0.75)];
+        const roundedFrom=Math.round(from/5)*5,roundedTo=Math.round(to/5)*5;
+        if(roundedFrom<roundedTo)add("year-range:"+roundedFrom+":"+roundedTo,"release-period",t("yearRange",{from:roundedFrom,to:roundedTo}),w=>yearOf(w)===null?null:yearOf(w)>=roundedFrom&&yearOf(w)<=roundedTo);
       }
       const episodeValues=pool.map(w=>Number(w.episodes)).filter(n=>Number.isFinite(n)&&n>0).sort((a,b)=>a-b);
       const episodeThresholds=[...new Set([0.25,0.5,0.75].map(p=>episodeValues[Math.min(episodeValues.length-1,Math.floor((episodeValues.length-1)*p))]).filter(Boolean))];
@@ -135,7 +142,8 @@
       const statuses=[...new Set(pool.map(w=>w.status).filter(Boolean))];
       for(const status of statuses)add("status:"+status,"release-period",lang==="ja"?"公開・放送状態は「"+status+"」ですか？":"Is its release status "+status+"?",w=>w.status?w.status===status:null);
       const seasons=[...new Set(pool.map(w=>w.season).filter(Boolean))];
-      for(const season of seasons)add("season:"+season,"release-period",lang==="ja"?"初回公開・放送時期は"+season+"ですか？":"Did it first air/release in "+season+"?",w=>w.season?w.season===season:null);
+      const seasonLabels={WINTER:lang==="ja"?"冬":"Winter",SPRING:lang==="ja"?"春":"Spring",SUMMER:lang==="ja"?"夏":"Summer",FALL:lang==="ja"?"秋":"Fall"};
+      for(const season of seasons){const label=seasonLabels[season]||season;add("season:"+season,"release-period",lang==="ja"?"初回公開・放送時期は"+label+"ですか？":"Did it first air/release in "+label+"?",w=>w.season?w.season===season:null);}
       const originValues=[...new Set(pool.map(w=>w.is_japanese_origin).filter(v=>typeof v==="boolean"))];
       if(originValues.length>1)add("origin:japanese","origin-country",lang==="ja"?"日本で制作されたアニメですか？":"Was it produced in Japan?",w=>typeof w.is_japanese_origin==="boolean"?w.is_japanese_origin:null);
       const countries=[...new Set(pool.map(w=>w.country_of_origin).filter(Boolean))];
@@ -170,7 +178,9 @@
         const balance=knownWeight?1-Math.abs(q.yesWeight-q.noWeight)/knownWeight:0;
         const totalWeight=knownWeight+q.unknownWeight;
         const unknownPenalty=totalWeight?q.unknownWeight/totalWeight:1;
-        return {...q,score:balance-unknownPenalty*0.35};
+        const recentCount=recentFamilies.slice(-4).filter(f=>f===q.family).length;
+        const repeatPenalty=Math.min(0.4,recentCount*0.1+(recentFamilies.at(-1)===q.family?0.2:0));
+        return {...q,score:balance-unknownPenalty*0.35-repeatPenalty};
       }).sort((a,b)=>b.score-a.score);
       if(!ranked.length)return null;
       const best=ranked[0].score;
@@ -182,10 +192,10 @@
         $("game-panel").innerHTML=chatHeader(t("modeAkinator"))+'<div class="chat-stream">'+botMessage(t("noCandidate"))+'</div><div class="chat-controls"><button class="action" id="restart">'+t("restart")+'</button></div>';
         $("restart").onclick=()=>location.reload();return;
       }
-      if(candidates.length<=6){renderGuesses();return;}
+      if(candidates.length<=6||questionCount>=maxQuestions){renderGuesses();return;}
       const q=chooseQuestion(featureList(candidates));
       if(!q){renderGuesses();return;}
-      asked.add(q.id);usedFamilies.add(q.family);questionCount++;chatHistory.push({role:"bot",text:q.text});
+      asked.add(q.id);recentFamilies.push(q.family);questionCount++;chatHistory.push({role:"bot",text:q.text});
       $("game-panel").innerHTML=chatHeader(t("modeAkinator"))+'<div class="chat-stream">'+chatProgress(t("question"),questionCount,20)+chatHistory.map(m=>m.role==="user"?userMessage(esc(m.text)):botMessage(esc(m.text))).join("")+'</div><div class="chat-controls"><div class="chat-answer-list"><button class="action" id="yes">'+t("yes")+'</button><button class="action secondary" id="probably-yes">'+t("probablyYes")+'</button><button class="action secondary" id="no">'+t("no")+'</button><button class="action secondary" id="probably-no">'+t("probablyNo")+'</button><button class="action secondary" id="unknown">'+t("unknown")+'</button></div><p class="chat-hint">'+t("sourceNotice")+'</p></div>';
       $("yes").onclick=()=>{chatHistory.push({role:"user",text:t("yes")});candidates=candidates.filter(w=>{const v=q.test(w);candidateScores.set(w.id,(candidateScores.get(w.id)||0)+(v===true?2:v===null?0.25:-1));return v!==false;});render();};
       $("no").onclick=()=>{chatHistory.push({role:"user",text:t("no")});candidates=candidates.filter(w=>{const v=q.test(w);candidateScores.set(w.id,(candidateScores.get(w.id)||0)+(v===false?2:v===null?0.25:-1));return v!==true;});render();};
@@ -195,7 +205,7 @@
     }
     function renderGuesses(offset=0){
       const list=[...candidates].sort((a,b)=>(candidateScores.get(b.id)||0)-(candidateScores.get(a.id)||0)||titleOf(a).localeCompare(titleOf(b),lang==="ja"?"ja":"en")).slice(offset,offset+24);
-      $("game-panel").innerHTML=chatHeader(t("resultTitle"))+'<div class="chat-stream">'+chatProgress(t("question"),questionCount,20)+botMessage(t("resultNote"))+'<div class="chat-candidates" id="candidate-list"></div><div class="chat-result-actions" id="candidate-actions"></div></div>';
+      $("game-panel").innerHTML=chatHeader(t("resultTitle"))+'<div class="chat-stream">'+chatProgress(t("question"),questionCount,20)+botMessage(t("resultNote"))+botMessage(lang==="ja"?"残り推測回数："+(maxGuesses-guessCount):"Guesses left: "+(maxGuesses-guessCount))+'<div class="chat-candidates" id="candidate-list"></div><div class="chat-result-actions" id="candidate-actions"></div></div>';
       const wrap=$("candidate-list");
       list.forEach(w=>{const b=document.createElement("button");b.className="candidate";b.innerHTML='<strong>'+esc(titleOf(w))+'</strong><small>'+esc(meta(w))+'</small>';b.onclick=()=>confirmGuess(w);wrap.appendChild(b);});
       const actions=$("candidate-actions");
@@ -206,7 +216,13 @@
       $("game-panel").innerHTML=chatHeader(t("modeAkinator"))+'<div class="chat-stream">'+botMessage(t("guessed"))+userMessage('<strong>'+esc(titleOf(w))+'</strong><span class="chat-meta">'+esc(meta(w))+'</span>')+'</div><div class="chat-controls"><div class="chat-answer-list"><button class="action" id="correct">'+t("correct")+'</button><button class="action secondary" id="wrong">'+t("incorrect")+'</button></div></div>';
       $("correct").onclick=()=>{$("game-panel").innerHTML=chatHeader(t("modeAkinator"))+'<div class="chat-stream">'+botMessage(t("correct"))+'</div><div class="chat-controls"><button class="action" id="again">'+t("restart")+'</button></div>';$("again").onclick=()=>location.reload();};
       $("wrong").onclick=()=>{
+        guessCount++;
         candidates=candidates.filter(x=>x.id!==w.id);
+        if(guessCount>=maxGuesses){
+          $("game-panel").innerHTML=chatHeader(t("modeAkinator"))+'<div class="chat-stream">'+botMessage(t("guessLimit"))+'</div><div class="chat-controls"><button class="action" id="again">'+t("restart")+'</button></div>';
+          $("again").onclick=()=>location.reload();
+          return;
+        }
         render();
       };
     }
@@ -215,13 +231,16 @@
   function renderReverse(works){
     const target=works[Math.floor(Math.random()*works.length)];
     let questionCount=0;
+    const maxQuestions=20;
     $("game-panel").innerHTML=chatHeader(t("modeReverse"))+'<div class="chat-stream" id="chat-stream">'+botMessage(t("reversePrompt"))+'</div><div class="chat-controls"><form class="chat-composer" id="ask-form"><input id="ask-input" type="text" maxlength="180" required placeholder="'+esc(t("titlePlaceholder"))+'"><button class="action" type="submit">'+t("ask")+'</button></form><div class="chat-tools"><button class="action secondary" id="give-up">'+(lang==="ja"?"答えを見る":"Reveal answer")+'</button><button class="action secondary" id="restart">'+t("restart")+'</button></div><p class="chat-hint">'+t("hint")+'</p></div>';
     $("ask-form").addEventListener("submit",e=>{
-      e.preventDefault();const q=$("ask-input").value.trim();if(!q)return;
+      e.preventDefault();const q=$("ask-input").value.trim();if(!q||questionCount>=maxQuestions)return;
       const result=answerQuestion(target,q);
       questionCount++;
       const stream=$("chat-stream");const user=document.createElement("div");user.className="chat-row user";const userBubble=document.createElement("div");userBubble.className="chat-bubble";userBubble.textContent=q;user.appendChild(userBubble);const bot=document.createElement("div");bot.className="chat-row bot";const avatar=document.createElement("div");avatar.className="chat-mini-avatar";avatar.textContent="A";const bubble=document.createElement("div");bubble.className="chat-bubble";bubble.textContent=result;bot.append(avatar,bubble);stream.append(user,bot);stream.scrollTop=stream.scrollHeight;$("ask-input").value="";
-      $("ask-input").focus();
+      if(questionCount>=maxQuestions){
+        const end=document.createElement("div");end.className="chat-row bot";const endAvatar=document.createElement("div");endAvatar.className="chat-mini-avatar";endAvatar.textContent="A";const endBubble=document.createElement("div");endBubble.className="chat-bubble";endBubble.textContent=t("reverseQuestionLimit");end.append(endAvatar,endBubble);stream.appendChild(end);$("ask-input").disabled=true;$("ask-form").querySelector("button").disabled=true;
+      }else{$("ask-input").focus();}
     });
     $("give-up").onclick=()=>{$("game-panel").innerHTML=chatHeader(t("modeReverse"))+'<div class="chat-stream">'+botMessage(lang==="ja"?"正解はこちらです。":"Here is the answer.")+userMessage('<strong>'+esc(titleOf(target))+'</strong><span class="chat-meta">'+esc(meta(target))+'</span>')+'</div><div class="chat-controls"><button class="action" id="again">'+t("restart")+'</button></div>';$("again").onclick=()=>location.reload();};
     $("restart").onclick=()=>location.reload();
