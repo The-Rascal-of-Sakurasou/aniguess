@@ -236,28 +236,53 @@
       for(const character of characters)add("character:"+character,"cast",lang==="ja"?"「"+character+"」というキャラクターが登場しますか？":"Does it feature the character "+character+"?",w=>{const a=w.anime_work_characters||[];return a.length?a.some(x=>(x.character?.name_ja||x.character?.name_en)===character):null;});
       return features;
     };
+    // Model the five available replies explicitly. Missing catalogue data is
+    // treated as non-evidence, while uncertain user replies remain weak evidence.
+    const RESPONSE_LIKELIHOOD={
+      yes:{true:0.72,false:0.025,unknown:0.20},
+      probablyYes:{true:0.18,false:0.075,unknown:0.20},
+      no:{true:0.025,false:0.72,unknown:0.20},
+      probablyNo:{true:0.025,false:0.13,unknown:0.20},
+      unknown:{true:0.05,false:0.05,unknown:0.20}
+    };
     function chooseQuestion(options){
-      const entropy=weights=>{const total=weights.reduce((a,b)=>a+b,0);if(!total)return 0;return weights.reduce((sum,w)=>{if(!w)return sum;const p=w/total;return sum-p*Math.log2(p);},0);};
-      const weights=candidates.map(w=>Math.exp(Math.max(-40,Math.min(0,candidateScores.get(w.id)||0))));
-      const total=weights.reduce((a,b)=>a+b,0)||1,priorEntropy=entropy(weights);
+      const entropy=weights=>{
+        const total=weights.reduce((a,b)=>a+b,0);
+        if(!total)return 0;
+        return weights.reduce((sum,w)=>{
+          if(w<=0)return sum;
+          const p=w/total;
+          return sum-p*Math.log2(p);
+        },0);
+      };
+      const prior=candidates.map(w=>Math.exp(Math.max(-40,Math.min(0,candidateScores.get(w.id)||0))));
+      const priorTotal=prior.reduce((a,b)=>a+b,0)||1;
+      const priorEntropy=entropy(prior);
+      const answerKinds=["yes","probablyYes","no","probablyNo","unknown"];
       const ranked=options.map(q=>{
-        const groups={yes:[],no:[],unknown:[]};
-        candidates.forEach((w,i)=>{const value=q.test(w);groups[value===true?"yes":value===false?"no":"unknown"].push(weights[i]);});
-        const expectedRemaining=Object.values(groups).reduce((sum,group)=>{const mass=group.reduce((a,b)=>a+b,0);return sum+(mass/total)*entropy(group);},0);
-        const gain=priorEntropy-expectedRemaining;
-        const recentCount=recentFamilies.slice(-6).filter(f=>f===q.family).length;
-        const recentFamily=recentFamilies.slice(-3).includes(q.family);
-        // Strongly discourage repeating a question family within the last three turns.
-        const penalty=Math.min(1.25,recentCount*0.18+(recentFamily?0.85:0));
-        return {...q,score:gain-penalty};
-      }).filter(q=>Number.isFinite(q.score)&&q.score>0.0001)
+        const states=candidates.map(w=>{
+          const v=q.test(w);
+          return v===true?"true":v===false?"false":"unknown";
+        });
+        let expectedPosteriorEntropy=0;
+        for(const answer of answerKinds){
+          const likelihood=RESPONSE_LIKELIHOOD[answer];
+          const posteriorWeights=prior.map((weight,i)=>weight*likelihood[states[i]]);
+          const answerMass=posteriorWeights.reduce((a,b)=>a+b,0);
+          if(answerMass>0)expectedPosteriorEntropy+=(answerMass/priorTotal)*entropy(posteriorWeights);
+        }
+        const informationGain=Math.max(0,priorEntropy-expectedPosteriorEntropy);
+        const recentCount=recentFamilies.slice(-5).filter(f=>f===q.family).length;
+        const repeatedImmediately=recentFamilies.at(-1)===q.family;
+        // Diversity is a small tie-breaker, never strong enough to outweigh
+        // a materially more informative question.
+        const diversityPenalty=Math.min(0.12,recentCount*0.018+(repeatedImmediately?0.035:0));
+        return {...q,score:informationGain-diversityPenalty,informationGain};
+      }).filter(q=>Number.isFinite(q.score)&&q.informationGain>0.00001)
         .sort((a,b)=>b.score-a.score);
       if(!ranked.length)return null;
-      // Prefer a different family when possible; only relax the cooldown if all
-      // remaining informative questions belong to recently used families.
-      const fresh=ranked.filter(q=>!recentFamilies.slice(-3).includes(q.family));
-      const pool=fresh.length?fresh:ranked;
-      const best=pool[0].score,shortlist=pool.filter(q=>q.score>=best-0.05).slice(0,Math.min(4,pool.length));
+      const best=ranked[0].score;
+      const shortlist=ranked.filter(q=>q.score>=best-0.015).slice(0,Math.min(3,ranked.length));
       return shortlist[Math.floor(Math.random()*shortlist.length)];
     }
     // Convert the current log-likelihood scores into normalized confidence.
@@ -299,8 +324,9 @@
       // reject contradictions; probable answers update the posterior softly.
       const updateScores=(kind)=>{
         if(kind!=="unknown")informativeAnswerCount++;
-        const likelihood={yes:{true:0.95,false:0.05,unknown:1},no:{true:0.05,false:0.95,unknown:1},probablyYes:{true:0.70,false:0.30,unknown:1},probablyNo:{true:0.30,false:0.70,unknown:1}}[kind];
-        if(likelihood)candidates.forEach(w=>{
+        const likelihood=RESPONSE_LIKELIHOOD[kind];
+        if(!likelihood)return;
+        candidates.forEach(w=>{
           const v=q.test(w),key=v===true?"true":v===false?"false":"unknown";
           if(v===true||v===false)knownEvidenceCounts.set(w.id,(knownEvidenceCounts.get(w.id)||0)+1);
           candidateScores.set(w.id,(candidateScores.get(w.id)||0)+Math.log(likelihood[key]));
