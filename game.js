@@ -112,7 +112,7 @@
   function showError(message){$("game-panel").innerHTML='<p class="message" role="alert">'+esc(message)+'</p><button class="action secondary" id="retry">'+(lang==="ja"?"再読み込み":"Reload")+'</button>';$("retry").onclick=()=>location.reload();}
   function renderAkinator(works){
     const allWorks=[...works];
-    let candidates=[...allWorks],asked=new Set(),recentFamilies=[],questionCount=0,guessCount=0,chatHistory=[];
+    let candidates=[...allWorks],asked=new Set(),recentFamilies=[],questionCount=0,informativeAnswerCount=0,guessCount=0,chatHistory=[];
     const maxQuestions=20,maxGuesses=3;
     const candidateScores=new Map(allWorks.map(w=>[w.id,0]));
     const featureList=(pool)=>{
@@ -190,31 +190,29 @@
       return features;
     };
     function chooseQuestion(options){
-      // Expected information gain: balanced answers are valuable, but only
-      // when enough candidate records actually contain the relevant attribute.
+      const entropy=weights=>{const total=weights.reduce((a,b)=>a+b,0);if(!total)return 0;return weights.reduce((sum,w)=>{if(!w)return sum;const p=w/total;return sum-p*Math.log2(p);},0);};
+      const weights=candidates.map(w=>Math.exp(Math.max(-40,Math.min(0,candidateScores.get(w.id)||0))));
+      const total=weights.reduce((a,b)=>a+b,0)||1,priorEntropy=entropy(weights);
       const ranked=options.map(q=>{
-        const yes=q.yesWeight, no=q.noWeight, unknown=q.unknownWeight;
-        const known=yes+no, total=known+unknown;
-        if(!known||!total)return {...q,score:-Infinity};
-        const p=yes/known;
-        const entropy=-(p>0?p*Math.log2(p):0)-(p<1?(1-p)*Math.log2(1-p):0);
-        const coverage=known/total;
-        const recentCount=recentFamilies.slice(-4).filter(f=>f===q.family).length;
-        const repeatPenalty=Math.min(0.4,recentCount*0.1+(recentFamilies.at(-1)===q.family?0.2:0));
-        return {...q,score:entropy*coverage-repeatPenalty};
-      }).filter(q=>Number.isFinite(q.score)&&q.score>0)
-        .sort((a,b)=>b.score-a.score);
+        const groups={yes:[],no:[],unknown:[]};
+        candidates.forEach((w,i)=>{const value=q.test(w);groups[value===true?"yes":value===false?"no":"unknown"].push(weights[i]);});
+        const expectedRemaining=Object.values(groups).reduce((sum,group)=>{const mass=group.reduce((a,b)=>a+b,0);return sum+(mass/total)*entropy(group);},0);
+        const gain=priorEntropy-expectedRemaining;
+        const recentCount=recentFamilies.slice(-5).filter(f=>f===q.family).length;
+        const recentFamily=recentFamilies.slice(-2).includes(q.family);
+        const penalty=Math.min(0.55,recentCount*0.09+(recentFamily?0.22:0));
+        return {...q,score:gain-penalty};
+      }).filter(q=>Number.isFinite(q.score)&&q.score>0.0001).sort((a,b)=>b.score-a.score);
       if(!ranked.length)return null;
-      // Randomize among near-optimal questions to keep separate sessions varied.
-      const best=ranked[0].score;
-      const shortlist=ranked.filter(q=>q.score>=best-0.08).slice(0,Math.min(5,ranked.length));
+      const best=ranked[0].score,shortlist=ranked.filter(q=>q.score>=best-0.035).slice(0,Math.min(4,ranked.length));
       return shortlist[Math.floor(Math.random()*shortlist.length)];
     }
     // Convert the current log-likelihood scores into normalized confidence.
     // A guess is shown only when both the top probability and its lead are high
     // enough, reducing premature guesses when several titles remain plausible.
     function getTopConfidence(){
-      if(candidates.length<2)return null;
+      if(!candidates.length)return null;
+      if(candidates.length===1)return {work:candidates[0],confidence:1,margin:1};
       const scores=candidates.map(w=>candidateScores.get(w.id)||0);
       const maxScore=Math.max(...scores);
       const weights=scores.map(s=>Math.exp(Math.max(-40,s-maxScore)));
@@ -224,15 +222,16 @@
         .sort((a,b)=>b.confidence-a.confidence);
       return { ...ranked[0], margin:ranked[0].confidence-ranked[1].confidence };
     }
-    const AUTO_GUESS_CONFIDENCE=0.75;
-    const AUTO_GUESS_MARGIN=0.20;
+    const AUTO_GUESS_CONFIDENCE=0.85;
+    const AUTO_GUESS_MARGIN=0.25;
+    const MIN_INFORMATIVE_ANSWERS=3;
     function render(){
       if(!candidates.length){
         $("game-panel").innerHTML=chatHeader(t("modeAkinator"))+'<div class="chat-stream">'+botMessage(t("noCandidate"))+'</div><div class="chat-controls"><button class="action" id="restart">'+t("restart")+'</button></div>';
         $("restart").onclick=()=>location.reload();return;
       }
       const top=getTopConfidence();
-      if(top&&top.confidence>=AUTO_GUESS_CONFIDENCE&&top.margin>=AUTO_GUESS_MARGIN){
+      if(top&&informativeAnswerCount>=MIN_INFORMATIVE_ANSWERS&&top.confidence>=AUTO_GUESS_CONFIDENCE&&top.margin>=AUTO_GUESS_MARGIN){
         confirmGuess(top.work,top.confidence);
         return;
       }
@@ -243,10 +242,15 @@
       $("game-panel").innerHTML=chatHeader(t("modeAkinator"))+'<div class="chat-stream">'+chatProgress(t("question"),questionCount,20)+chatHistory.map(m=>m.role==="user"?userMessage(esc(m.text)):botMessage(esc(m.text))).join("")+'</div><div class="chat-controls"><div class="chat-answer-list"><button class="action" id="yes">'+t("yes")+'</button><button class="action secondary" id="probably-yes">'+t("probablyYes")+'</button><button class="action secondary" id="no">'+t("no")+'</button><button class="action secondary" id="probably-no">'+t("probablyNo")+'</button><button class="action secondary" id="unknown">'+t("unknown")+'</button></div><p class="chat-hint">'+t("sourceNotice")+'</p></div>';
       // Candidate scores are log-likelihoods. Certain answers strongly
       // reject contradictions; probable answers update the posterior softly.
-      $("yes").onclick=()=>{chatHistory.push({role:"user",text:t("yes")});candidates=candidates.filter(w=>{const v=q.test(w);if(v===false)return false;if(v===true)candidateScores.set(w.id,(candidateScores.get(w.id)||0)+Math.log(0.95));return true;});render();};
-      $("no").onclick=()=>{chatHistory.push({role:"user",text:t("no")});candidates=candidates.filter(w=>{const v=q.test(w);if(v===true)return false;if(v===false)candidateScores.set(w.id,(candidateScores.get(w.id)||0)+Math.log(0.95));return true;});render();};
-      $("probably-yes").onclick=()=>{chatHistory.push({role:"user",text:t("probablyYes")});candidates.forEach(w=>{const v=q.test(w);if(v!==null)candidateScores.set(w.id,(candidateScores.get(w.id)||0)+Math.log(v===true?0.65:0.35));});render();};
-      $("probably-no").onclick=()=>{chatHistory.push({role:"user",text:t("probablyNo")});candidates.forEach(w=>{const v=q.test(w);if(v!==null)candidateScores.set(w.id,(candidateScores.get(w.id)||0)+Math.log(v===false?0.65:0.35));});render();};
+      const updateScores=(kind)=>{
+        if(kind!=="unknown")informativeAnswerCount++;
+        const likelihood={yes:{true:0.95,false:0.05,unknown:0.5},no:{true:0.05,false:0.95,unknown:0.5},probablyYes:{true:0.70,false:0.30,unknown:0.5},probablyNo:{true:0.30,false:0.70,unknown:0.5}}[kind];
+        if(likelihood)candidates.forEach(w=>{const v=q.test(w),key=v===true?"true":v===false?"false":"unknown";candidateScores.set(w.id,(candidateScores.get(w.id)||0)+Math.log(likelihood[key]));});
+      };
+      $("yes").onclick=()=>{chatHistory.push({role:"user",text:t("yes")});updateScores("yes");render();};
+      $("no").onclick=()=>{chatHistory.push({role:"user",text:t("no")});updateScores("no");render();};
+      $("probably-yes").onclick=()=>{chatHistory.push({role:"user",text:t("probablyYes")});updateScores("probablyYes");render();};
+      $("probably-no").onclick=()=>{chatHistory.push({role:"user",text:t("probablyNo")});updateScores("probablyNo");render();};
       $("unknown").onclick=()=>{chatHistory.push({role:"user",text:t("unknown")});render();};
     }
     function renderGuesses(offset=0){
