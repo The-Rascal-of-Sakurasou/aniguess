@@ -117,34 +117,58 @@
   }
   function showError(message){$("game-panel").innerHTML='<p class="message" role="alert">'+esc(message)+'</p><button class="action secondary" id="retry">'+(lang==="ja"?"再読み込み":"Reload")+'</button>';$("retry").onclick=()=>location.reload();}
   function renderAkinator(works){
-    let candidates=[...works],asked=new Set(),questionCount=0,chatHistory=[];
+    let candidates=[...works],asked=new Set(),questionCount=0,chatHistory=[],recentFamilies=[];
     const featureList=(pool)=>{
       const features=[];
       for(const f of ["TV","MOVIE","OVA","SPECIAL"]){
         const yes=pool.filter(w=>w.format===f).length, no=pool.filter(w=>w.format&&w.format!==f).length;
-        if(yes>0&&no>0) features.push({id:"format:"+f,text:t("format"+f),test:w=>w.format ? w.format===f : null,yes,no});
+        if(yes>0&&no>0) features.push({id:"format:"+f,family:"format",text:t("format"+f),test:w=>w.format ? w.format===f : null,yes,no});
       }
       const years=[...new Set(pool.map(w=>yearOf(w)).filter(Boolean))].sort((a,b)=>a-b);
       for(const year of years){
         const yes=pool.filter(w=>yearOf(w)===year).length;
         const no=pool.filter(w=>yearOf(w)!==null&&yearOf(w)!==year).length;
-        if(yes>0&&no>0)features.push({id:"year:"+year,text:t("year",{year}),test:w=>yearOf(w)===null?null:yearOf(w)===year,yes,no});
+        if(yes>0&&no>0)features.push({id:"year:"+year,family:"release",year,text:t("year",{year}),test:w=>yearOf(w)===null?null:yearOf(w)===year,yes,no});
       }
       const decades=[...new Set(pool.map(w=>yearOf(w)).filter(Boolean).map(decadeOf))].sort((a,b)=>a-b);
       for(const d of decades){
         const yes=pool.filter(w=>{const y=yearOf(w);return y!==null&&decadeOf(y)===d}).length;
         const no=pool.filter(w=>{const y=yearOf(w);return y!==null&&decadeOf(y)!==d}).length;
-        if(yes>0&&no>0)features.push({id:"decade:"+d,text:t("decade",{decade:d+"s"}),test:w=>{const y=yearOf(w);return y===null?null:decadeOf(y)===d},yes,no});
+        if(yes>0&&no>0)features.push({id:"decade:"+d,family:"release",decade:d,text:t("decade",{decade:d+"s"}),test:w=>{const y=yearOf(w);return y===null?null:decadeOf(y)===d},yes,no});
       }
-      return features.filter(f=>!asked.has(f.id)&&Math.min(f.yes,f.no)>=1);
+      return features.filter(f=>{
+        if(asked.has(f.id)||Math.min(f.yes,f.no)<1)return false;
+        // A decade and an exact year inside that decade are treated as overlapping questions.
+        if(f.family==="release"){
+          if(f.year!==undefined&&asked.has("decade:"+decadeOf(f.year)))return false;
+          if(f.decade!==undefined&&[...asked].some(id=>id.startsWith("year:")&&decadeOf(Number(id.slice(5)))===f.decade))return false;
+        }
+        return true;
+      });
     };
+    function chooseQuestion(options){
+      // Prefer questions that split the remaining candidates well, but randomize among similarly useful choices.
+      const ranked=options.map(q=>{
+        const known=q.yes+q.no;
+        const balance=known?1-Math.abs(q.yes-q.no)/known:0;
+        const unknownPenalty=(candidates.length-known)/Math.max(1,candidates.length);
+        const recentCount=recentFamilies.slice(-4).filter(f=>f===q.family).length;
+        const immediateRepeat=recentFamilies.at(-1)===q.family?0.22:0;
+        const repetitionPenalty=Math.min(0.42,recentCount*0.11+immediateRepeat);
+        return {...q,score:balance-unknownPenalty*0.3-repetitionPenalty};
+      }).sort((a,b)=>b.score-a.score);
+      if(!ranked.length)return null;
+      const best=ranked[0].score;
+      const shortlist=ranked.filter(q=>q.score>=best-0.16).slice(0,Math.min(5,ranked.length));
+      return shortlist[Math.floor(Math.random()*shortlist.length)];
+    }
     function render(){
       const count=candidates.length;
       if(!count){$("game-panel").innerHTML=chatHeader(t("modeAkinator"))+'<div class="chat-stream">'+botMessage(t("noCandidate"))+'</div><div class="chat-controls"><button class="action" id="restart">'+t("restart")+'</button></div>';$("restart").onclick=()=>location.reload();return;}
       if(count<=6){renderGuesses();return;}
-      const options=featureList(candidates).sort((a,b)=>Math.abs(a.yes-a.no)-Math.abs(b.yes-b.no));
-      if(!options.length){renderGuesses();return;}
-      const q=options[0];asked.add(q.id);questionCount++;chatHistory.push({role:"bot",text:q.text});
+      const q=chooseQuestion(featureList(candidates));
+      if(!q){renderGuesses();return;}
+      asked.add(q.id);recentFamilies.push(q.family);questionCount++;chatHistory.push({role:"bot",text:q.text});
       $("game-panel").innerHTML=chatHeader(t("modeAkinator"))+'<div class="chat-stream">'+chatProgress(t("question"),questionCount,12)+chatHistory.map(m=>m.role==="user"?userMessage(esc(m.text)):botMessage(esc(m.text))).join("")+'</div><div class="chat-controls"><div class="chat-answer-list"><button class="action" id="yes">'+t("yes")+'</button><button class="action secondary" id="no">'+t("no")+'</button><button class="action secondary" id="unknown">'+t("unknown")+'</button></div><p class="chat-hint">'+t("sourceNotice")+'</p></div>';
       $("yes").onclick=()=>{chatHistory.push({role:"user",text:t("yes")});candidates=candidates.filter(w=>q.test(w)!==false);render();};
       $("no").onclick=()=>{chatHistory.push({role:"user",text:t("no")});candidates=candidates.filter(w=>q.test(w)!==true);render();};
