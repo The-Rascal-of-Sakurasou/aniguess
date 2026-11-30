@@ -247,10 +247,10 @@
     // Model the five available replies explicitly. Missing catalogue data is
     // treated as non-evidence, while uncertain user replies remain weak evidence.
     const RESPONSE_LIKELIHOOD={
-      yes:{true:0.72,false:0.025,unknown:0.20},
-      probablyYes:{true:0.18,false:0.075,unknown:0.20},
-      no:{true:0.025,false:0.72,unknown:0.20},
-      probablyNo:{true:0.025,false:0.13,unknown:0.20},
+      yes:{true:0.60,false:0.025,unknown:0.20},
+      probablyYes:{true:0.15,false:0.075,unknown:0.20},
+      no:{true:0.025,false:0.60,unknown:0.20},
+      probablyNo:{true:0.025,false:0.10,unknown:0.20},
       unknown:{true:0.05,false:0.05,unknown:0.20}
     };
     function chooseQuestion(options){
@@ -290,7 +290,7 @@
         .sort((a,b)=>b.score-a.score);
       if(!ranked.length)return null;
       const best=ranked[0].score;
-      const shortlist=ranked.filter(q=>q.score>=best-0.015).slice(0,Math.min(3,ranked.length));
+      const shortlist=ranked.filter(q=>q.score>=best-0.001).slice(0,Math.min(3,ranked.length));
       return shortlist[Math.floor(Math.random()*shortlist.length)];
     }
     // Convert the current log-likelihood scores into normalized confidence.
