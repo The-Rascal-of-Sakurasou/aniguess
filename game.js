@@ -66,6 +66,11 @@
   $("page-title").textContent = t(isReverse?"modeReverse":"modeAkinator");
   $("page-lead").textContent = t(isReverse?"revLead":"akiLead");
   $("game-panel").innerHTML = '<p class="message" id="status" role="status" aria-live="polite">'+t("loading")+'</p>';
+  $("game-panel").classList.add("chat-shell");
+  const chatHeader=(subtitle)=>'<div class="chat-topbar"><div class="chat-avatar">A</div><div class="chat-topbar-copy"><div class="chat-topbar-title">AniGuess</div><div class="chat-topbar-subtitle">'+subtitle+'</div></div><span class="chat-count">●</span></div>';
+  const botMessage=(html)=>'<div class="chat-row bot"><div class="chat-mini-avatar">A</div><div class="chat-bubble">'+html+'</div></div>';
+  const userMessage=(html)=>'<div class="chat-row user"><div class="chat-bubble">'+html+'</div></div>';
+  const chatProgress=(label,count,total)=>'<div class="chat-progress"><span>'+label+' '+count+'</span><div class="chat-progress-track"><div class="chat-progress-fill" style="width:'+Math.max(4,Math.min(100,count/Math.max(1,total)*100))+'%"></div></div><span>'+count+'/'+total+'</span></div>';
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const formatNames = {TV:lang==="ja"?"テレビアニメ":"TV anime",MOVIE:lang==="ja"?"劇場版":"movie",OVA:"OVA",SPECIAL:lang==="ja"?"スペシャル":"special",OTHER:lang==="ja"?"その他":"other"};
   function yearOf(w){const m=String(w.start_date||"").match(/^(\d{4})/);return m?Number(m[1]):null;}
@@ -140,14 +145,14 @@
       const options=featureList(candidates).sort((a,b)=>Math.abs(a.yes-a.no)-Math.abs(b.yes-b.no));
       if(!options.length){renderGuesses();return;}
       const q=options[0];asked.add(q.id);questionCount++;
-      $("game-panel").innerHTML='<div class="progress">'+t("question")+' '+questionCount+' · '+t("remaining")+' '+count+'</div><h2 class="question">'+esc(q.text)+'</h2><div class="actions"><button class="action" id="yes">'+t("yes")+'</button><button class="action secondary" id="no">'+t("no")+'</button><button class="action secondary" id="unknown">'+t("unknown")+'</button></div><p class="hint">'+t("sourceNotice")+'</p>';
+      $("game-panel").innerHTML=chatHeader(t("modeAkinator"))+'<div class="chat-stream">'+chatProgress(t("question"),questionCount,12)+botMessage(esc(q.text))+'</div><div class="chat-controls"><div class="chat-answer-list"><button class="action" id="yes">'+t("yes")+'</button><button class="action secondary" id="no">'+t("no")+'</button><button class="action secondary" id="unknown">'+t("unknown")+'</button></div><p class="chat-hint">'+t("sourceNotice")+'</p></div>';
       $("yes").onclick=()=>{candidates=candidates.filter(w=>q.test(w)!==false);render();};
       $("no").onclick=()=>{candidates=candidates.filter(w=>q.test(w)!==true);render();};
       $("unknown").onclick=()=>render();
     }
     function renderGuesses(offset=0){
       const list=[...candidates].sort((a,b)=>a.title_ja.localeCompare(b.title_ja,"ja")).slice(offset,offset+24);
-      $("game-panel").innerHTML='<div class="progress">'+t("count",{count:questionCount})+' · '+t("remaining")+' '+candidates.length+'</div><h2 class="question">'+t("resultTitle")+'</h2><p class="message">'+t("resultNote")+'</p><div class="candidate-list" id="candidate-list"></div><div class="actions" id="candidate-actions" style="margin-top:18px"></div>';
+      $("game-panel").innerHTML=chatHeader(t("resultTitle"))+'<div class="chat-stream">'+chatProgress(t("count",{count:questionCount}),questionCount,12)+botMessage(t("resultNote"))+'<div class="chat-candidates" id="candidate-list"></div><div class="chat-result-actions" id="candidate-actions"></div></div>';
       const wrap=$("candidate-list");
       list.forEach(w=>{const b=document.createElement("button");b.className="candidate";b.innerHTML='<strong>'+esc(w.title_ja)+'</strong><small>'+esc(meta(w))+'</small>';b.onclick=()=>confirmGuess(w);wrap.appendChild(b);});
       const actions=$("candidate-actions");
@@ -155,7 +160,7 @@
       const restart=document.createElement("button");restart.className="action secondary";restart.textContent=t("restart");restart.onclick=()=>location.reload();actions.appendChild(restart);
     }
     function confirmGuess(w){
-      $("game-panel").innerHTML='<div class="progress">'+t("remaining")+' '+candidates.length+'</div><h2 class="question">'+t("guessed")+'</h2><div class="candidate"><strong>'+esc(w.title_ja)+'</strong><small>'+esc(meta(w))+'</small></div><div class="candidate-image" id="candidate-image"></div><div class="actions" style="margin-top:18px"><button class="action" id="correct">'+t("correct")+'</button><button class="action secondary" id="wrong">'+t("incorrect")+'</button></div>';
+      $("game-panel").innerHTML=chatHeader(t("modeAkinator"))+'<div class="chat-stream">'+botMessage(t("guessed"))+userMessage('<strong>'+esc(w.title_ja)+'</strong><span class="chat-meta">'+esc(meta(w))+'</span>')+'<div class="candidate-image chat-image" id="candidate-image"></div></div><div class="chat-controls"><div class="chat-answer-list"><button class="action" id="correct">'+t("correct")+'</button><button class="action secondary" id="wrong">'+t("incorrect")+'</button></div></div>';
       renderAniListCover("candidate-image",w.title_ja);
       $("correct").onclick=()=>{$("game-panel").innerHTML='<h2 class="question">'+t("correct")+'</h2><button class="action" id="again">'+t("restart")+'</button>';$("again").onclick=()=>location.reload();};
       $("wrong").onclick=()=>{candidates=candidates.filter(x=>x.id!==w.id);renderGuesses();};
@@ -165,17 +170,14 @@
   function renderReverse(works){
     const target=works[Math.floor(Math.random()*works.length)];
     let questionCount=0;
-    $("game-panel").innerHTML='<div class="progress">'+t("selected")+'</div><p class="question">'+t("reversePrompt")+'</p><form class="text-question" id="ask-form"><input id="ask-input" type="text" maxlength="180" required placeholder="'+esc(t("titlePlaceholder"))+'"><button class="action" type="submit">'+t("ask")+'</button></form><p class="hint">'+t("hint")+'</p><div class="answer-log" id="answer-log"></div><div class="actions" style="margin-top:20px"><button class="action secondary" id="give-up">'+(lang==="ja"?"答えを見る":"Reveal answer")+'</button><button class="action secondary" id="restart">'+t("restart")+'</button></div>';
+    $("game-panel").innerHTML=chatHeader(t("modeReverse"))+'<div class="chat-stream" id="chat-stream">'+botMessage(t("reversePrompt"))+'</div><div class="chat-controls"><form class="chat-composer" id="ask-form"><input id="ask-input" type="text" maxlength="180" required placeholder="'+esc(t("titlePlaceholder"))+'"><button class="action" type="submit">'+t("ask")+'</button></form><div class="chat-tools"><button class="action secondary" id="give-up">'+(lang==="ja"?"答えを見る":"Reveal answer")+'</button><button class="action secondary" id="restart">'+t("restart")+'</button></div><p class="chat-hint">'+t("hint")+'</p></div>';
     $("ask-form").addEventListener("submit",e=>{
       e.preventDefault();const q=$("ask-input").value.trim();if(!q)return;
       const result=answerQuestion(target,q);
       questionCount++;
-      const item=document.createElement("div");item.className="answer-item";
-      const qEl=document.createElement("strong");qEl.textContent=q;
-      const aEl=document.createElement("span");aEl.textContent=result;
-      item.append(qEl,aEl);$("answer-log").prepend(item);$("ask-input").value="";$("ask-input").focus();
+      const stream=$("chat-stream");const user=document.createElement("div");user.className="chat-row user";const userBubble=document.createElement("div");userBubble.className="chat-bubble";userBubble.textContent=q;user.appendChild(userBubble);const bot=document.createElement("div");bot.className="chat-row bot";const avatar=document.createElement("div");avatar.className="chat-mini-avatar";avatar.textContent="A";const bubble=document.createElement("div");bubble.className="chat-bubble";bubble.textContent=result;bot.append(avatar,bubble);stream.append(user,bot);stream.scrollTop=stream.scrollHeight;$("ask-input").value="";$("ask-input").focus();
     });
-    $("give-up").onclick=()=>{$("game-panel").innerHTML='<h2 class="question">'+esc(target.title_ja)+'</h2><p class="message">'+esc(meta(target))+'</p><div class="candidate-image" id="reverse-image"></div><button class="action" id="again">'+t("restart")+'</button>';renderAniListCover("reverse-image",target.title_ja);$("again").onclick=()=>location.reload();};
+    $("give-up").onclick=()=>{$("game-panel").innerHTML=chatHeader(t("modeReverse"))+'<div class="chat-stream">'+botMessage(lang==="ja"?"正解はこちらです。":"Here is the answer.")+userMessage('<strong>'+esc(target.title_ja)+'</strong><span class="chat-meta">'+esc(meta(target))+'</span>')+'<div class="candidate-image chat-image" id="reverse-image"></div></div><div class="chat-controls"><button class="action" id="again">'+t("restart")+'</button></div>';renderAniListCover("reverse-image",target.title_ja);$("again").onclick=()=>location.reload();};
     $("restart").onclick=()=>location.reload();
   }
   function answerQuestion(w,q){
