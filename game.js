@@ -274,10 +274,10 @@
     }
     // Avoid premature guesses: require a very high posterior, a clear lead,
     // and enough informative answers backed by known catalogue attributes.
-    const AUTO_GUESS_CONFIDENCE=0.95;
-    const AUTO_GUESS_MIN_MARGIN=0.30;
-    const MIN_INFORMATIVE_ANSWERS=4;
-    const MIN_TOP_KNOWN_EVIDENCE=3;
+    const AUTO_GUESS_CONFIDENCE=0.985;
+    const AUTO_GUESS_MIN_MARGIN=0.50;
+    const MIN_INFORMATIVE_ANSWERS=5;
+    const MIN_TOP_KNOWN_EVIDENCE=4;
     function render(){
       if(!candidates.length){
         $("game-panel").innerHTML=chatHeader(t("modeAkinator"))+'<div class="chat-stream">'+botMessage(t("noCandidate"))+'</div><div class="chat-controls"><button class="action" id="restart">'+t("restart")+'</button></div>';
@@ -291,12 +291,12 @@
       const q=chooseQuestion(featureList(candidates));
       if(!q){renderGuesses();return;}
       asked.add(q.id);recentFamilies.push(q.family);questionCount++;chatHistory.push({role:"bot",text:q.text});
-      $("game-panel").innerHTML=chatHeader(t("modeAkinator"))+'<div class="chat-stream">'+chatProgress(t("question"),questionCount,20)+chatHistory.map(m=>m.role==="user"?userMessage(esc(m.text)):botMessage(esc(m.text))).join("")+'</div><div class="chat-controls"><div class="chat-answer-list"><button class="action" id="yes">'+t("yes")+'</button><button class="action secondary" id="probably-yes">'+t("probablyYes")+'</button><button class="action secondary" id="no">'+t("no")+'</button><button class="action secondary" id="probably-no">'+t("probablyNo")+'</button><button class="action secondary" id="unknown">'+t("unknown")+'</button></div><p class="chat-hint">'+t("sourceNotice")+'</p></div>';
+      $("game-panel").innerHTML=chatHeader(t("modeAkinator"))+'<div class="chat-stream">'+chatProgress(t("question"),questionCount,Math.max(20,questionCount))+chatHistory.map(m=>m.role==="user"?userMessage(esc(m.text)):botMessage(esc(m.text))).join("")+'</div><div class="chat-controls"><div class="chat-answer-list"><button class="action" id="yes">'+t("yes")+'</button><button class="action secondary" id="probably-yes">'+t("probablyYes")+'</button><button class="action secondary" id="no">'+t("no")+'</button><button class="action secondary" id="probably-no">'+t("probablyNo")+'</button><button class="action secondary" id="unknown">'+t("unknown")+'</button></div><p class="chat-hint">'+t("sourceNotice")+'</p></div>';
       // Candidate scores are log-likelihoods. Certain answers strongly
       // reject contradictions; probable answers update the posterior softly.
       const updateScores=(kind)=>{
         if(kind!=="unknown")informativeAnswerCount++;
-        const likelihood={yes:{true:0.95,false:0.05,unknown:0.5},no:{true:0.05,false:0.95,unknown:0.5},probablyYes:{true:0.70,false:0.30,unknown:0.5},probablyNo:{true:0.30,false:0.70,unknown:0.5}}[kind];
+        const likelihood={yes:{true:0.95,false:0.05,unknown:1},no:{true:0.05,false:0.95,unknown:1},probablyYes:{true:0.70,false:0.30,unknown:1},probablyNo:{true:0.30,false:0.70,unknown:1}}[kind];
         if(likelihood)candidates.forEach(w=>{
           const v=q.test(w),key=v===true?"true":v===false?"false":"unknown";
           if(v===true||v===false)knownEvidenceCounts.set(w.id,(knownEvidenceCounts.get(w.id)||0)+1);
