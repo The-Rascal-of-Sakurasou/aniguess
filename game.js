@@ -368,16 +368,16 @@
       probablyNo:["「たぶん違う」ですね。慎重に反映します。","了解。断定はせず、少しだけ候補を調整します。","その可能性は低めとして考えます。"]
     };
     const usedReactions=new Set();
-    function pickFresh(lines,used){
-      const available=lines.map((line,index)=>({line,index})).filter(x=>!used.has(x.index));
-      const choices=available.length?available:lines.map((line,index)=>({line,index}));
+    function pickFresh(lines,used,scope=""){
+      const available=lines.map((line,index)=>({line,index,key:scope+":"+index})).filter(x=>!used.has(x.key));
+      const choices=available.length?available:lines.map((line,index)=>({line,index,key:scope+":"+index}));
       const chosen=choices[Math.floor(Math.random()*choices.length)];
-      used.add(chosen.index);
+      used.add(chosen.key);
       return chosen.line;
     }
     function presentQuestion(q){
       const lines=questionLeadIns[q.family]||["ひとつずつ手がかりを集めましょう。"];
-      const intro=pickFresh(lines,usedLeadIns);
+      const intro=pickFresh(lines,usedLeadIns,q.family);
       return intro+"\\n"+q.text;
     }
     // Convert the current log-likelihood scores into normalized confidence.
