@@ -109,7 +109,7 @@
     }catch(_){box.textContent=t("noImage");}
   }
   async function loadWorks(){
-    const url=SUPABASE_URL+"/rest/v1/anime_works?select=id,title_ja,title_en,format,start_date,episodes,synopsis&content_review_status=neq.excluded&order=title_ja.asc&limit=1000";
+    const url=SUPABASE_URL+"/rest/v1/anime_works?select=id,title_ja,title_en,title_romaji,title_native,synonyms,format,status,season,season_year,start_date,end_date,episodes,duration_minutes,synopsis,country_of_origin,is_japanese_origin,official_site_url,anime_work_genres(genre:anime_genres(name_ja,name_en,category)),anime_work_studios(studio:anime_studios(name)),anime_work_characters(character:anime_characters(name_ja,name_en))&content_review_status=neq.excluded&order=title_ja.asc&limit=1000";
     const r=await fetch(url,{headers:{apikey:SUPABASE_KEY,Authorization:"Bearer "+SUPABASE_KEY}});
     if(!r.ok) throw new Error("HTTP "+r.status);
     const rows=await r.json();
@@ -120,28 +120,44 @@
     let candidates=[...works],asked=new Set(),questionCount=0,chatHistory=[],recentFamilies=[];
     const featureList=(pool)=>{
       const features=[];
-      for(const f of ["TV","MOVIE","OVA","SPECIAL"]){
-        const yes=pool.filter(w=>w.format===f).length, no=pool.filter(w=>w.format&&w.format!==f).length;
-        if(yes>0&&no>0) features.push({id:"format:"+f,family:"format",text:t("format"+f),test:w=>w.format ? w.format===f : null,yes,no});
+      const add=(id,family,text,test)=>{
+        if(asked.has(id))return;
+        let yes=0,no=0;
+        for(const w of pool){const v=test(w);if(v===true)yes++;else if(v===false)no++;}
+        if(yes&&no)features.push({id,family,text,test,yes,no});
+      };
+      for(const f of ["TV","MOVIE","OVA","SPECIAL","ONA","OTHER"]){
+        const label=formatNames[f]||f;
+        add("format:"+f,"format",lang==="ja"?"作品形式は"+label+"ですか？":"Is the format "+label+"?",w=>w.format? w.format===f:null);
       }
-      const years=[...new Set(pool.map(w=>yearOf(w)).filter(Boolean))].sort((a,b)=>a-b);
-      for(const year of years){
-        const yes=pool.filter(w=>yearOf(w)===year).length;
-        const no=pool.filter(w=>yearOf(w)!==null&&yearOf(w)!==year).length;
-        if(yes>0&&no>0)features.push({id:"year:"+year,family:"release",year,text:t("year",{year}),test:w=>yearOf(w)===null?null:yearOf(w)===year,yes,no});
-      }
-      const decades=[...new Set(pool.map(w=>yearOf(w)).filter(Boolean).map(decadeOf))].sort((a,b)=>a-b);
-      for(const d of decades){
-        const yes=pool.filter(w=>{const y=yearOf(w);return y!==null&&decadeOf(y)===d}).length;
-        const no=pool.filter(w=>{const y=yearOf(w);return y!==null&&decadeOf(y)!==d}).length;
-        if(yes>0&&no>0)features.push({id:"decade:"+d,family:"release",decade:d,text:t("decade",{decade:d+"s"}),test:w=>{const y=yearOf(w);return y===null?null:decadeOf(y)===d},yes,no});
-      }
+      const years=[...new Set(pool.map(yearOf).filter(Boolean))].sort((a,b)=>a-b);
+      for(const year of years)add("year:"+year,"release",t("year",{year}),w=>yearOf(w)===null?null:yearOf(w)===year);
+      const decades=[...new Set(years.map(decadeOf))].sort((a,b)=>a-b);
+      for(const d of decades)add("decade:"+d,"release",t("decade",{decade:d+"s"}),w=>{const y=yearOf(w);return y===null?null:decadeOf(y)===d;});
+      const statuses=[...new Set(pool.map(w=>w.status).filter(Boolean))];
+      for(const status of statuses)add("status:"+status,"release",lang==="ja"?"作品の公開・放送状態は「"+status+"」ですか？":"Is its release status "+status+"?",w=>w.status? w.status===status:null);
+      const seasons=[...new Set(pool.map(w=>w.season).filter(Boolean))];
+      for(const season of seasons)add("season:"+season,"release",lang==="ja"?"初回放送・公開時期は"+season+"ですか？":"Did it first air/release in "+season+"?",w=>w.season?w.season===season:null);
+      const seasonYears=[...new Set(pool.map(w=>w.season_year).filter(Number.isFinite))];
+      for(const year of seasonYears)add("seasonyear:"+year,"release",lang==="ja"?"初回放送・公開シーズンは"+year+"年ですか？":"Is its season year "+year+"?",w=>Number.isFinite(w.season_year)?w.season_year===year:null);
+      const episodeBands=[{id:"1",label:lang==="ja"?"1話構成":"a single episode",test:n=>n===1},{id:"short",label:lang==="ja"?"2〜13話":"2–13 episodes",test:n=>n>=2&&n<=13},{id:"standard",label:lang==="ja"?"14〜26話":"14–26 episodes",test:n=>n>=14&&n<=26},{id:"long",label:lang==="ja"?"27〜52話":"27–52 episodes",test:n=>n>=27&&n<=52},{id:"verylong",label:lang==="ja"?"53話以上":"53+ episodes",test:n=>n>=53}];
+      for(const band of episodeBands)add("episodes:"+band.id,"length",lang==="ja"?"話数は"+band.label+"ですか？":"Does it have "+band.label+"?",w=>Number.isFinite(w.episodes)?band.test(w.episodes):null);
+      const durationBands=[{id:"short",label:lang==="ja"?"15分未満":"under 15 minutes",test:n=>n<15},{id:"tv",label:lang==="ja"?"15〜24分":"15–24 minutes",test:n=>n>=15&&n<=24},{id:"medium",label:lang==="ja"?"25〜45分":"25–45 minutes",test:n=>n>=25&&n<=45},{id:"long",label:lang==="ja"?"46分以上":"46+ minutes",test:n=>n>=46}];
+      for(const band of durationBands)add("duration:"+band.id,"length",lang==="ja"?"1話あたりの長さは"+band.label+"ですか？":"Is its runtime "+band.label+"?",w=>Number.isFinite(w.duration_minutes)?band.test(w.duration_minutes):null);
+      add("origin:japanese","origin",lang==="ja"?"日本で制作されたアニメですか？":"Was it produced in Japan?",w=>typeof w.is_japanese_origin==="boolean"?w.is_japanese_origin:null);
+      const countries=[...new Set(pool.map(w=>w.country_of_origin).filter(Boolean))];
+      for(const country of countries)add("country:"+country,"origin",lang==="ja"?"主な制作国は"+country+"ですか？":"Is its country of origin "+country+"?",w=>w.country_of_origin?w.country_of_origin===country:null);
+      const genres=[...new Set(pool.flatMap(w=>(w.anime_work_genres||[]).map(x=>x.genre?.name_ja||x.genre?.name_en).filter(Boolean)))];
+      for(const genre of genres)add("genre:"+genre,"genre",lang==="ja"?"ジャンルに「"+genre+"」が含まれますか？":"Does it include the genre "+genre+"?",w=>(w.anime_work_genres||[]).some(x=>(x.genre?.name_ja||x.genre?.name_en)===genre));
+      const studios=[...new Set(pool.flatMap(w=>(w.anime_work_studios||[]).map(x=>x.studio?.name).filter(Boolean)))];
+      for(const studio of studios)add("studio:"+studio,"production",lang==="ja"?"制作会社に「"+studio+"」が含まれますか？":"Was it produced by "+studio+"?",w=>(w.anime_work_studios||[]).some(x=>x.studio?.name===studio));
+      const characters=[...new Set(pool.flatMap(w=>(w.anime_work_characters||[]).map(x=>x.character?.name_ja||x.character?.name_en).filter(Boolean)))];
+      for(const character of characters)add("character:"+character,"cast",lang==="ja"?"「"+character+"」というキャラクターが登場しますか？":"Does it feature the character "+character+"?",w=>(w.anime_work_characters||[]).some(x=>(x.character?.name_ja||x.character?.name_en)===character));
       return features.filter(f=>{
-        if(asked.has(f.id)||Math.min(f.yes,f.no)<1)return false;
-        // A decade and an exact year inside that decade are treated as overlapping questions.
         if(f.family==="release"){
-          if(f.year!==undefined&&asked.has("decade:"+decadeOf(f.year)))return false;
-          if(f.decade!==undefined&&[...asked].some(id=>id.startsWith("year:")&&decadeOf(Number(id.slice(5)))===f.decade))return false;
+          if(f.id.startsWith("year:")&&asked.has("decade:"+decadeOf(Number(f.id.slice(5)))))return false;
+          if(f.id.startsWith("decade:")&&[...asked].some(id=>id.startsWith("year:")&&decadeOf(Number(id.slice(5)))===Number(f.id.slice(7))))return false;
+          if(f.id.startsWith("seasonyear:")&&asked.has("year:"+Number(f.id.slice(11))))return false;
         }
         return true;
       });
