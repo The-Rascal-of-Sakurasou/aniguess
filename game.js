@@ -57,6 +57,8 @@
   const t = (key, vars={}) => Object.entries(vars).reduce((s,[k,v])=>s.replaceAll("{"+k+"}",String(v)),translations[lang][key] || key);
   const $ = (id) => document.getElementById(id);
   document.querySelectorAll("[data-lang]").forEach(b=>{b.setAttribute("aria-pressed",String(b.dataset.lang===lang));b.addEventListener("click",()=>{try{localStorage.setItem("aniguess-language",b.dataset.lang)}catch(_){};location.reload();});});
+  function setTheme(theme){const selected=theme==="dark"?"dark":"light";document.documentElement.dataset.theme=selected;const b=document.getElementById("theme-toggle");if(b){b.textContent=selected==="dark"?(lang==="ja"?"ライト":"Light"):(lang==="ja"?"ダーク":"Dark");b.setAttribute("aria-label",selected==="dark"?"Switch to light mode":"Switch to dark mode");}const m=document.querySelector('meta[name="theme-color"]');if(m)m.content=selected==="dark"?"#121212":"#ffffff";try{localStorage.setItem("aniguess-theme",selected);}catch(_){}}
+  let savedTheme;try{savedTheme=localStorage.getItem("aniguess-theme");}catch(_){}if(!savedTheme)savedTheme=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";setTheme(savedTheme);document.getElementById("theme-toggle")?.addEventListener("click",()=>setTheme(document.documentElement.dataset.theme==="dark"?"light":"dark"));
   document.documentElement.lang = lang;
   const mode = document.body.dataset.mode;
   const isReverse = mode === "reverse";
