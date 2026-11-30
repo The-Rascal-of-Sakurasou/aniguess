@@ -16,7 +16,7 @@
       revLead:"ゲームが選んだアニメを、自由な質問で推理してください。登録されている作品情報から回答します。",
       formatTV:"思い浮かべた作品はテレビアニメですか？", formatMOVIE:"思い浮かべた作品は劇場公開作品ですか？",
       formatOVA:"思い浮かべた作品はOVAですか？", formatSPECIAL:"思い浮かべた作品は特別番組・スペシャルですか？",
-      decade:"思い浮かべた作品の初回公開・放送は{decade}ですか？",
+      decade:"思い浮かべた作品の初回公開・放送は{decade}ですか？", year:"思い浮かべた作品の初回公開・放送は{year}年ですか？",
       resultTitle:"候補作品", resultNote:"候補から作品を選んでください。該当作品がなければ「違います」で次の候補を表示します。",
       reversePrompt:"この作品について質問してください", ask:"質問する", selected:"今回の作品",
       answerYes:"はい", answerNo:"いいえ", answerUnknown:"登録情報からは判断できません",
@@ -38,7 +38,7 @@
       revLead:"The game has selected an anime. Identify it by asking questions. Answers are based on the available catalogue data.",
       formatTV:"Is your anime a TV series?", formatMOVIE:"Was your anime released as a theatrical film?",
       formatOVA:"Is your anime an OVA?", formatSPECIAL:"Is your anime a TV special?",
-      decade:"Was your anime first released or broadcast in the {decade}?",
+      decade:"Was your anime first released or broadcast in the {decade}?", year:"Was your anime first released or broadcast in {year}?",
       resultTitle:"Possible titles", resultNote:"Choose a title. If it is not correct, select “Not this one” to see another candidate.",
       reversePrompt:"Ask a question about this anime", ask:"Ask", selected:"Selected title",
       answerYes:"Yes", answerNo:"No", answerUnknown:"This cannot be determined from the available data",
@@ -118,6 +118,12 @@
       for(const f of ["TV","MOVIE","OVA","SPECIAL"]){
         const yes=pool.filter(w=>w.format===f).length, no=pool.filter(w=>w.format&&w.format!==f).length;
         if(yes>0&&no>0) features.push({id:"format:"+f,text:t("format"+f),test:w=>w.format ? w.format===f : null,yes,no});
+      }
+      const years=[...new Set(pool.map(w=>yearOf(w)).filter(Boolean))].sort((a,b)=>a-b);
+      for(const year of years){
+        const yes=pool.filter(w=>yearOf(w)===year).length;
+        const no=pool.filter(w=>yearOf(w)!==null&&yearOf(w)!==year).length;
+        if(yes>0&&no>0)features.push({id:"year:"+year,text:t("year",{year}),test:w=>yearOf(w)===null?null:yearOf(w)===year,yes,no});
       }
       const decades=[...new Set(pool.map(w=>yearOf(w)).filter(Boolean).map(decadeOf))].sort((a,b)=>a-b);
       for(const d of decades){
