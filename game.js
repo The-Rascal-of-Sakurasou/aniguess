@@ -215,16 +215,13 @@
   function renderReverse(works){
     const target=works[Math.floor(Math.random()*works.length)];
     let questionCount=0;
-    const maxQuestions=20;
     $("game-panel").innerHTML=chatHeader(t("modeReverse"))+'<div class="chat-stream" id="chat-stream">'+botMessage(t("reversePrompt"))+'</div><div class="chat-controls"><form class="chat-composer" id="ask-form"><input id="ask-input" type="text" maxlength="180" required placeholder="'+esc(t("titlePlaceholder"))+'"><button class="action" type="submit">'+t("ask")+'</button></form><div class="chat-tools"><button class="action secondary" id="give-up">'+(lang==="ja"?"答えを見る":"Reveal answer")+'</button><button class="action secondary" id="restart">'+t("restart")+'</button></div><p class="chat-hint">'+t("hint")+'</p></div>';
     $("ask-form").addEventListener("submit",e=>{
-      e.preventDefault();const q=$("ask-input").value.trim();if(!q||questionCount>=maxQuestions)return;
+      e.preventDefault();const q=$("ask-input").value.trim();if(!q)return;
       const result=answerQuestion(target,q);
       questionCount++;
       const stream=$("chat-stream");const user=document.createElement("div");user.className="chat-row user";const userBubble=document.createElement("div");userBubble.className="chat-bubble";userBubble.textContent=q;user.appendChild(userBubble);const bot=document.createElement("div");bot.className="chat-row bot";const avatar=document.createElement("div");avatar.className="chat-mini-avatar";avatar.textContent="A";const bubble=document.createElement("div");bubble.className="chat-bubble";bubble.textContent=result;bot.append(avatar,bubble);stream.append(user,bot);stream.scrollTop=stream.scrollHeight;$("ask-input").value="";
-      if(questionCount>=maxQuestions){
-        const end=document.createElement("div");end.className="chat-row bot";const endAvatar=document.createElement("div");endAvatar.className="chat-mini-avatar";endAvatar.textContent="A";const endBubble=document.createElement("div");endBubble.className="chat-bubble";endBubble.textContent=t("reverseQuestionLimit");end.append(endAvatar,endBubble);stream.appendChild(end);$("ask-input").disabled=true;$("ask-form").querySelector("button").disabled=true;
-      }else{$("ask-input").focus();}
+      $("ask-input").focus();
     });
     $("give-up").onclick=()=>{$("game-panel").innerHTML=chatHeader(t("modeReverse"))+'<div class="chat-stream">'+botMessage(lang==="ja"?"正解はこちらです。":"Here is the answer.")+userMessage('<strong>'+esc(titleOf(target))+'</strong><span class="chat-meta">'+esc(meta(target))+'</span>')+'</div><div class="chat-controls"><button class="action" id="again">'+t("restart")+'</button></div>';$("again").onclick=()=>location.reload();};
     $("restart").onclick=()=>location.reload();
