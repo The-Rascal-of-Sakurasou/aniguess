@@ -2,6 +2,9 @@
   "use strict";
   const SUPABASE_URL = "https://ztyngkrthfwtguuoxrwg.supabase.co";
   const SUPABASE_KEY = "sb_publishable_RY24JDRa3RjxyO55TS8TxA_DGcLIdV1";
+  const ANILIST_ENDPOINT = "https://graphql.anilist.co";
+  const anilistImageCache = new Map();
+  let lastAniListRequestAt = 0;
   const translations = {
     ja: {
       back:"トップへ戻る", loading:"作品データを読み込んでいます…", loadError:"作品データを読み込めませんでした。時間をおいて再読み込みしてください。",
@@ -66,8 +69,40 @@
   function yearOf(w){const m=String(w.start_date||"").match(/^(\d{4})/);return m?Number(m[1]):null;}
   function decadeOf(y){return Math.floor(y/10)*10;}
   function meta(w){const y=yearOf(w);return [formatNames[w.format]||w.format||"—",y?y+(lang==="ja"?"年":"") : t("noYear")].join(" / ");}
+  function normalizeTitle(value){return String(value||"").normalize("NFKC").toLocaleLowerCase().replace(/\\s/g,"").replace(/[　・:：!！?？'’"「」『』（）()\\[\\]【】,.，．\\-‐ー]/g,"");}
+  async function findAniListCover(title){
+    const key=normalizeTitle(title);
+    if(!key)return null;
+    if(anilistImageCache.has(key))return anilistImageCache.get(key);
+    const wait=Math.max(0,2200-(Date.now()-lastAniListRequestAt));
+    if(wait)await new Promise(resolve=>setTimeout(resolve,wait));
+    lastAniListRequestAt=Date.now();
+    const query="query ($search: String) { Page(page: 1, perPage: 10) { media(search: $search, type: ANIME, isAdult: false) { title { romaji english native } synonyms coverImage { extraLarge large } } } }";
+    const response=await fetch(ANILIST_ENDPOINT,{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({query,variables:{search:title}})});
+    if(response.status===429)throw new Error("AniList rate limit");
+    if(!response.ok){anilistImageCache.set(key,null);return null;}
+    const payload=await response.json();
+    const items=payload?.data?.Page?.media||[];
+    const match=items.find(item=>[item.title?.native,item.title?.romaji,item.title?.english,...(item.synonyms||[])].some(name=>normalizeTitle(name)===key));
+    const url=match?.coverImage?.extraLarge||match?.coverImage?.large||null;
+    anilistImageCache.set(key,url);
+    return url;
+  }
+  async function renderAniListCover(containerId,title){
+    const box=$(containerId);
+    if(!box)return;
+    box.textContent=t("loadingImage");
+    try{
+      const url=await findAniListCover(title);
+      box.replaceChildren();
+      if(!url){box.textContent=t("noImage");return;}
+      const img=document.createElement("img");
+      img.src=url;img.alt=title;img.loading="lazy";img.referrerPolicy="no-referrer";
+      box.appendChild(img);
+    }catch(_){box.textContent=t("noImage");}
+  }
   async function loadWorks(){
-    const url=SUPABASE_URL+"/rest/v1/anime_works?select=id,title_ja,title_en,format,start_date,episodes,synopsis&order=title_ja.asc&limit=1000";
+    const url=SUPABASE_URL+"/rest/v1/anime_works?select=id,title_ja,title_en,format,start_date,episodes,synopsis&content_review_status=neq.excluded&order=title_ja.asc&limit=1000";
     const r=await fetch(url,{headers:{apikey:SUPABASE_KEY,Authorization:"Bearer "+SUPABASE_KEY}});
     if(!r.ok) throw new Error("HTTP "+r.status);
     const rows=await r.json();
@@ -98,8 +133,8 @@
       if(!options.length){renderGuesses();return;}
       const q=options[0];asked.add(q.id);questionCount++;
       $("game-panel").innerHTML='<div class="progress">'+t("question")+' '+questionCount+' · '+t("remaining")+' '+count+'</div><h2 class="question">'+esc(q.text)+'</h2><div class="actions"><button class="action" id="yes">'+t("yes")+'</button><button class="action secondary" id="no">'+t("no")+'</button><button class="action secondary" id="unknown">'+t("unknown")+'</button></div><p class="hint">'+t("sourceNotice")+'</p>';
-      $("yes").onclick=()=>{candidates=candidates.filter(w=>q.test(w)===true);render();};
-      $("no").onclick=()=>{candidates=candidates.filter(w=>q.test(w)===false);render();};
+      $("yes").onclick=()=>{candidates=candidates.filter(w=>q.test(w)!==false);render();};
+      $("no").onclick=()=>{candidates=candidates.filter(w=>q.test(w)!==true);render();};
       $("unknown").onclick=()=>render();
     }
     function renderGuesses(offset=0){
@@ -112,7 +147,8 @@
       const restart=document.createElement("button");restart.className="action secondary";restart.textContent=t("restart");restart.onclick=()=>location.reload();actions.appendChild(restart);
     }
     function confirmGuess(w){
-      $("game-panel").innerHTML='<div class="progress">'+t("remaining")+' '+candidates.length+'</div><h2 class="question">'+t("guessed")+'</h2><div class="candidate"><strong>'+esc(w.title_ja)+'</strong><small>'+esc(meta(w))+'</small></div><div class="actions" style="margin-top:18px"><button class="action" id="correct">'+t("correct")+'</button><button class="action secondary" id="wrong">'+t("incorrect")+'</button></div>';
+      $("game-panel").innerHTML='<div class="progress">'+t("remaining")+' '+candidates.length+'</div><h2 class="question">'+t("guessed")+'</h2><div class="candidate"><strong>'+esc(w.title_ja)+'</strong><small>'+esc(meta(w))+'</small></div><div class="candidate-image" id="candidate-image"></div><div class="actions" style="margin-top:18px"><button class="action" id="correct">'+t("correct")+'</button><button class="action secondary" id="wrong">'+t("incorrect")+'</button></div>';
+      renderAniListCover("candidate-image",w.title_ja);
       $("correct").onclick=()=>{$("game-panel").innerHTML='<h2 class="question">'+t("correct")+'</h2><button class="action" id="again">'+t("restart")+'</button>';$("again").onclick=()=>location.reload();};
       $("wrong").onclick=()=>{candidates=candidates.filter(x=>x.id!==w.id);renderGuesses();};
     }
@@ -131,7 +167,7 @@
       const aEl=document.createElement("span");aEl.textContent=result;
       item.append(qEl,aEl);$("answer-log").prepend(item);$("ask-input").value="";$("ask-input").focus();
     });
-    $("give-up").onclick=()=>{$("game-panel").innerHTML='<h2 class="question">'+esc(target.title_ja)+'</h2><p class="message">'+esc(meta(target))+'</p><button class="action" id="again">'+t("restart")+'</button>';$("again").onclick=()=>location.reload();};
+    $("give-up").onclick=()=>{$("game-panel").innerHTML='<h2 class="question">'+esc(target.title_ja)+'</h2><p class="message">'+esc(meta(target))+'</p><div class="candidate-image" id="reverse-image"></div><button class="action" id="again">'+t("restart")+'</button>';renderAniListCover("reverse-image",target.title_ja);$("again").onclick=()=>location.reload();};
     $("restart").onclick=()=>location.reload();
   }
   function answerQuestion(w,q){
