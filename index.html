@@ -11,7 +11,12 @@
 *{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;flex-direction:column}
 header{height:62px;border-bottom:1px solid #e8e8e8;display:flex;align-items:center}
 .header-inner,main,footer .inner{width:min(960px,calc(100% - 40px));margin:0 auto}
+.header-inner{display:flex;align-items:center;justify-content:space-between}
 .logo{color:#222;text-decoration:none;font-size:23px;font-weight:800;letter-spacing:-.7px}.logo span{color:#398b70}
+.language{display:flex;align-items:center;gap:5px;font-size:13px}
+.language button{border:0;background:none;padding:7px 5px;color:#777;font:inherit;cursor:pointer}
+.language button[aria-pressed="true"]{color:#222;font-weight:700}
+.language .separator{color:#ccc}
 main{flex:1;padding:54px 0 72px}.intro{margin-bottom:34px}
 h1{margin:0 0 12px;font-size:clamp(27px,4vw,36px);font-weight:750;letter-spacing:-.6px}
 .intro p{margin:0;color:#666;line-height:1.9;font-size:15px}
@@ -27,21 +32,86 @@ footer{border-top:1px solid #e8e8e8;padding:17px 0;color:#888;font-size:12px}
 </style>
 </head>
 <body>
-<header><div class="header-inner"><a class="logo" href="./" aria-label="AniGuess ホーム">Ani<span>Guess</span></a></div></header>
+<header>
+<div class="header-inner">
+<a class="logo" href="./" aria-label="AniGuess"><span>Ani</span>Guess</a>
+<nav class="language" aria-label="Language">
+<button type="button" data-lang="ja" aria-pressed="true">日本語</button>
+<span class="separator" aria-hidden="true">|</span>
+<button type="button" data-lang="en" aria-pressed="false">English</button>
+</nav>
+</div>
+</header>
 <main>
 <section class="intro">
 <h1>AniGuess</h1>
-<p>アニメの情報を手がかりに、作品名を推理するゲームです。<br>2つのモードでアニメ当てに挑戦できます。</p>
+<p data-i18n="intro">アニメの情報を手がかりに、作品名を推理するゲームです。<br>2つのモードでアニメ当てに挑戦できます。</p>
 </section>
 <section aria-labelledby="game-heading">
-<h2 id="game-heading">ゲームを選ぶ</h2>
+<h2 id="game-heading" data-i18n="choose">ゲームを選ぶ</h2>
 <div class="games">
-<article class="game"><h3>アニメアキネーター</h3><p>アニメ作品を1つ思い浮かべてください。いくつかの質問に答えると、ゲームが作品名を推理します。</p><span class="status">開発中</span></article>
-<article class="game"><h3>逆アニメアキネーター</h3><p>ゲームが選んだアニメについて、自由に質問しながら作品名を推理します。</p><span class="status">開発中</span></article>
+<article class="game">
+<h3 data-i18n="akinatorTitle">アニメアキネーター</h3>
+<p data-i18n="akinatorDescription">アニメ作品を1つ思い浮かべてください。いくつかの質問に答えると、ゲームが作品名を推理します。</p>
+<span class="status" data-i18n="status">開発中</span>
+</article>
+<article class="game">
+<h3 data-i18n="reverseTitle">逆アニメアキネーター</h3>
+<p data-i18n="reverseDescription">ゲームが選んだアニメについて、自由に質問しながら作品名を推理します。</p>
+<span class="status" data-i18n="status">開発中</span>
+</article>
 </div>
 </section>
-<p class="notice">アカウント登録やログインは必要ありません。ゲーム機能は準備ができ次第公開します。</p>
+<p class="notice" data-i18n="notice">アカウント登録やログインは必要ありません。ゲーム機能は準備ができ次第公開します。</p>
 </main>
 <footer><div class="inner">AniGuess</div></footer>
+<script>
+const translations = {
+  ja: {
+    title: "AniGuess｜アニメ推理ゲーム",
+    description: "AniGuessは、アニメを質問と推理で当てるゲームです。",
+    intro: "アニメの情報を手がかりに、作品名を推理するゲームです。<br>2つのモードでアニメ当てに挑戦できます。",
+    choose: "ゲームを選ぶ",
+    akinatorTitle: "アニメアキネーター",
+    akinatorDescription: "アニメ作品を1つ思い浮かべてください。いくつかの質問に答えると、ゲームが作品名を推理します。",
+    reverseTitle: "逆アニメアキネーター",
+    reverseDescription: "ゲームが選んだアニメについて、自由に質問しながら作品名を推理します。",
+    status: "開発中",
+    notice: "アカウント登録やログインは必要ありません。ゲーム機能は準備ができ次第公開します。"
+  },
+  en: {
+    title: "AniGuess | Anime Guessing Game",
+    description: "Think of an anime or identify one by asking questions with AniGuess.",
+    intro: "A game where you identify anime using clues and questions.<br>Try either of the two game modes.",
+    choose: "Choose a game",
+    akinatorTitle: "Anime Akinator",
+    akinatorDescription: "Think of an anime. Answer a series of questions and the game will try to guess the title.",
+    reverseTitle: "Reverse Anime Akinator",
+    reverseDescription: "The game picks an anime. Ask questions freely to figure out which title it is.",
+    status: "In development",
+    notice: "No account or sign-in is required. The games will be available when development is complete."
+  }
+};
+function setLanguage(language) {
+  const selected = translations[language] ? language : "ja";
+  document.documentElement.lang = selected;
+  document.title = translations[selected].title;
+  document.querySelector('meta[name="description"]').content = translations[selected].description;
+  document.querySelectorAll("[data-i18n]").forEach((element) => {
+    const key = element.dataset.i18n;
+    element.innerHTML = translations[selected][key];
+  });
+  document.querySelectorAll("[data-lang]").forEach((button) => {
+    button.setAttribute("aria-pressed", String(button.dataset.lang === selected));
+  });
+  try { localStorage.setItem("aniguess-language", selected); } catch (_) {}
+}
+document.querySelectorAll("[data-lang]").forEach((button) => {
+  button.addEventListener("click", () => setLanguage(button.dataset.lang));
+});
+let savedLanguage = "ja";
+try { savedLanguage = localStorage.getItem("aniguess-language") || "ja"; } catch (_) {}
+setLanguage(savedLanguage);
+</script>
 </body>
 </html>
