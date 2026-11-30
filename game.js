@@ -291,12 +291,15 @@
     };
     // Model the five available replies explicitly. Missing catalogue data is
     // treated as non-evidence, while uncertain user replies remain weak evidence.
+    // P(user answer | catalogue fact). Each column is a probability
+    // distribution over the five replies and sums to 1. Missing catalogue
+    // facts are deliberately answer-independent, so they add no evidence.
     const RESPONSE_LIKELIHOOD={
-      yes:{true:0.60,false:0.025,unknown:0.20},
-      probablyYes:{true:0.15,false:0.075,unknown:0.20},
-      no:{true:0.025,false:0.60,unknown:0.20},
-      probablyNo:{true:0.025,false:0.10,unknown:0.20},
-      unknown:{true:0.20,false:0.20,unknown:0.20}
+      yes:{true:0.65,false:0.03,unknown:0.20},
+      probablyYes:{true:0.20,false:0.07,unknown:0.20},
+      no:{true:0.03,false:0.65,unknown:0.20},
+      probablyNo:{true:0.07,false:0.20,unknown:0.20},
+      unknown:{true:0.05,false:0.05,unknown:0.20}
     };
     function chooseQuestion(options){
       const entropy=weights=>{
