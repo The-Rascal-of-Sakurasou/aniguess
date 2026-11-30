@@ -94,13 +94,16 @@
       [/とくべつばんぐみ|とくべつへん/g,"special"],
       [/こうかいねん|ほうそうねん|はつこうかいねん|はつほうそうねん/g,"ねん"],
       [/なんねんにこうかい|なんねんにほうそう|いつこうかい|いつほうそう/g,"なんねん"],
-      [/なんわある|ぜんなんわ|えぴそーどすう/g,"わすう"],
+      [/なんわある|ぜんなんわ|えぴそーどすう|はなしすう/g,"わすう"],
+      [/いつから|いつごろ|なんじき|なんねんだい/g,"こうかいじき"],
+      [/つくったのは|せいさくしたのは|せいさくもと/g,"せいさくがいしゃ"],
+      [/でているせいゆう|こえのひと|きゃすと/g,"せいゆう"],
       [/せいさくすたじお|あにめーしょんすたじお|つくったかいしゃ|つくっているかいしゃ/g,"せいさくがいしゃ"],
       [/こえのしゅつえん|こえをあてている|こえをたんとう/g,"せいゆう"],
       [/とうじょうするひと|でてくるきゃらくたー/g,"とうじょうじんぶつ"]
     ];
     for(const [pattern,replacement] of aliases)s=s.replace(pattern,replacement);
-    return s.replace(/[\\s　・:：!！?？'’"「」『』（）()【】,.，．]/g,"");
+    return s.replace(/[\s　・:：!！?？'’"「」『』（）()【】,.，．]/g,"");
   }
   async function loadWorks(){
     const url=SUPABASE_URL+"/rest/v1/anime_works?select=id,title_ja,title_en,title_romaji,title_native,synonyms,format,status,season,season_year,start_date,end_date,episodes,duration_minutes,synopsis,country_of_origin,is_japanese_origin,official_site_url,source_payload,anime_work_genres(genre:anime_genres(name_ja,name_en,category)),anime_work_studios(studio:anime_studios(name)),anime_work_characters(character:anime_characters(name_ja,name_en))&content_review_status=neq.excluded&order=title_ja.asc&limit=1000";
@@ -351,12 +354,28 @@
     // Include original, kana-normalized, and common paraphrase forms.
     const s=[raw,hira,toKatakana(hira),normalizeQuestion(q)].join(" "),y=yearOf(w);
     const answer=(v)=>v===true?t("answerYes"):v===false?t("answerNo"):t("answerUnknown");
-    const formats=[["TV",/テレビ|tv|tvアニメ|放送作品|tv series/],["MOVIE",/劇場|映画|movie|theatrical|film/],["OVA",/ova|オリジナルビデオ/],["SPECIAL",/スペシャル|特別番組|special/]];
+    const formats=[["TV",/テレビ|tv|tvアニメ|放送作品|tv series|テレビシリーズ/],["MOVIE",/劇場|映画|movie|theatrical|film|長編アニメ/],["OVA",/ova|オリジナルビデオ|ova作品/],["SPECIAL",/スペシャル|特別番組|special|番外編/],["ONA",/ona|webアニメ|ウェブアニメ|ネット配信/]];
     for(const [f,re] of formats)if(re.test(s))return answer(w.format?w.format===f:null);
+    const extractTerm=(source,markers)=>{
+      const quoted=source.match(/[「『"“]([^」』"”]+)[」』"”]/)?.[1];
+      if(quoted)return quoted.trim();
+      for(const marker of markers){
+        const at=source.lastIndexOf(marker);
+        if(at>=0){const tail=source.slice(at+marker.length).replace(/^[はがにを:：\s　]+/,"").replace(/[ですか？?。！!]+$/g,"").trim();if(tail.length>=2&&tail.length<=80)return tail;}
+      }
+      return null;
+    };
+    const includesName=(names,term)=>!!term&&names.some(name=>normalizeTitle(name)===normalizeTitle(term)||normalizeTitle(name).includes(normalizeTitle(term)));
     const genreRows=w.anime_work_genres||[];
-    if(/ジャンル|genre/.test(s)){const term=s.match(/[「『]([^」』]+)[」』]/)?.[1];return genreRows.length&&term?answer(genreRows.some(x=>(x.genre?.name_ja||x.genre?.name_en||"").toLowerCase().includes(term.toLowerCase()))):t("answerUnknown");}
+    if(/ジャンル|genre/.test(s)){
+      const term=extractTerm(raw,["ジャンル","genre"]);
+      return term&&genreRows.length&&includesName(genreRows.map(x=>x.genre?.name_ja||x.genre?.name_en).filter(Boolean),term)?t("answerYes"):t("answerUnknown");
+    }
     const studioRows=w.anime_work_studios||[];
-    if(/制作会社|制作スタジオ|studio|production company/.test(s)){const term=s.match(/[「『]([^」』]+)[」』]/)?.[1];return studioRows.length&&term?answer(studioRows.some(x=>(x.studio?.name||"").toLowerCase().includes(term.toLowerCase()))):t("answerUnknown");}
+    if(/制作会社|制作スタジオ|スタジオ|studio|production company/.test(s)){
+      const term=extractTerm(raw,["制作会社","制作スタジオ","スタジオ","studio","production company"]);
+      return term&&studioRows.length&&includesName(studioRows.map(x=>x.studio?.name).filter(Boolean),term)?t("answerYes"):t("answerUnknown");
+    }
     const characterRows=w.anime_work_characters||[];
     if(/キャラクター|登場人物|character/.test(s)){
       const term=s.match(/[「『]([^」』]+)[」』]/)?.[1];
@@ -377,10 +396,10 @@
     if(decadeMatch){const d=Number(decadeMatch[0].match(/\d{4}/)?.[0]||decadeMatch[0].match(/\d{3}/)?.[0]);const decade=decadeMatch[0].includes("年代")?Math.floor(d/10)*10:d;return y===null?t("answerUnknown"):answer(decadeOf(y)===decade);}
     const yearRange=s.match(/((?:19|20)\d{2})年?\s*(?:から|〜|～|to)\s*((?:19|20)\d{2})年?/i);
     if(yearRange)return y===null?t("answerUnknown"):answer(y>=Number(yearRange[1])&&y<=Number(yearRange[2]));
-    const yearAfter=s.match(/(19|20)\d{2}年\s*(?:以降|から|より後)/);
-    if(yearAfter)return y===null?t("answerUnknown"):answer(y>=Number(yearAfter[0].match(/\d{4}/)[0]));
-    const yearBefore=s.match(/(19|20)\d{2}年\s*(?:以前|まで|より前)/);
-    if(yearBefore)return y===null?t("answerUnknown"):answer(y<=Number(yearBefore[0].match(/\d{4}/)[0]));
+    const yearAfter=s.match(/((?:19|20)\d{2})年?\s*(?:以降|以後|から|より後|よりあと)/);
+    if(yearAfter)return y===null?t("answerUnknown"):answer(y>=Number(yearAfter[1]));
+    const yearBefore=s.match(/((?:19|20)\d{2})年?\s*(?:以前|まで|より前|よりまえ)/);
+    if(yearBefore)return y===null?t("answerUnknown"):answer(y<=Number(yearBefore[1]));
     const yearMatch=s.match(/(19|20)\d{2}年/);
     if(yearMatch)return y===null?t("answerUnknown"):answer(y===Number(yearMatch[0].slice(0,4)));
     const episodeMax=s.match(/(\d+)話\s*(?:以下|まで|以内)/);
