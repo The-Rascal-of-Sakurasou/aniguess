@@ -113,7 +113,6 @@
   function renderAkinator(works){
     const allWorks=[...works];
     let candidates=[...allWorks],asked=new Set(),recentFamilies=[],questionCount=0,informativeAnswerCount=0,guessCount=0,chatHistory=[];
-    const maxQuestions=20,maxGuesses=3;
     const candidateScores=new Map(allWorks.map(w=>[w.id,0]));
     const featureList=(pool)=>{
       const features=[];
@@ -235,7 +234,6 @@
         confirmGuess(top.work,top.confidence);
         return;
       }
-      if(candidates.length<=6||questionCount>=maxQuestions){renderGuesses();return;}
       const q=chooseQuestion(featureList(candidates));
       if(!q){renderGuesses();return;}
       asked.add(q.id);recentFamilies.push(q.family);questionCount++;chatHistory.push({role:"bot",text:q.text});
@@ -255,7 +253,7 @@
     }
     function renderGuesses(offset=0){
       const list=[...candidates].sort((a,b)=>(candidateScores.get(b.id)||0)-(candidateScores.get(a.id)||0)||titleOf(a).localeCompare(titleOf(b),lang==="ja"?"ja":"en")).slice(offset,offset+24);
-      $("game-panel").innerHTML=chatHeader(t("resultTitle"))+'<div class="chat-stream">'+chatProgress(t("question"),questionCount,20)+botMessage(t("resultNote"))+botMessage(lang==="ja"?"残り推測回数："+(maxGuesses-guessCount):"Guesses left: "+(maxGuesses-guessCount))+'<div class="chat-candidates" id="candidate-list"></div><div class="chat-result-actions" id="candidate-actions"></div></div>';
+      $("game-panel").innerHTML=chatHeader(t("resultTitle"))+'<div class="chat-stream">'+chatProgress(t("question"),questionCount,Math.max(20,questionCount))+botMessage(t("resultNote"))+'<div class="chat-candidates" id="candidate-list"></div><div class="chat-result-actions" id="candidate-actions"></div></div>';
       const wrap=$("candidate-list");
       list.forEach(w=>{const b=document.createElement("button");b.className="candidate";b.innerHTML='<strong>'+esc(titleOf(w))+'</strong><small>'+esc(meta(w))+'</small>';b.onclick=()=>confirmGuess(w);wrap.appendChild(b);});
       const actions=$("candidate-actions");
@@ -269,11 +267,6 @@
       $("wrong").onclick=()=>{
         guessCount++;
         candidates=candidates.filter(x=>x.id!==w.id);
-        if(guessCount>=maxGuesses){
-          $("game-panel").innerHTML=chatHeader(t("modeAkinator"))+'<div class="chat-stream">'+botMessage(t("guessLimit"))+'</div><div class="chat-controls"><button class="action" id="again">'+t("restart")+'</button></div>';
-          $("again").onclick=()=>location.reload();
-          return;
-        }
         render();
       };
     }
