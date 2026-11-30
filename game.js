@@ -114,6 +114,9 @@
     const allWorks=[...works];
     let candidates=[...allWorks],asked=new Set(),recentFamilies=[],questionCount=0,informativeAnswerCount=0,guessCount=0,chatHistory=[];
     const candidateScores=new Map(allWorks.map(w=>[w.id,0]));
+    // A high posterior is not sufficient when the leading title has little
+    // directly verified metadata behind the answers.
+    const knownEvidenceCounts=new Map(allWorks.map(w=>[w.id,0]));
     const featureList=(pool)=>{
       const features=[];
       const add=(id,family,text,test)=>{
@@ -227,7 +230,7 @@
     // enough, reducing premature guesses when several titles remain plausible.
     function getTopConfidence(){
       if(!candidates.length)return null;
-      if(candidates.length===1)return {work:candidates[0],confidence:1,margin:1};
+      if(candidates.length===1)return {work:candidates[0],confidence:1,margin:1,knownEvidence:knownEvidenceCounts.get(candidates[0].id)||0};
       const scores=candidates.map(w=>candidateScores.get(w.id)||0);
       const maxScore=Math.max(...scores);
       const weights=scores.map(s=>Math.exp(Math.max(-40,s-maxScore)));
@@ -235,17 +238,18 @@
       if(!total)return null;
       const ranked=candidates.map((work,i)=>({work,confidence:weights[i]/total}))
         .sort((a,b)=>b.confidence-a.confidence);
-      return { ...ranked[0], margin:ranked[0].confidence-ranked[1].confidence };
+      return { ...ranked[0], margin:ranked[0].confidence-ranked[1].confidence, knownEvidence:knownEvidenceCounts.get(ranked[0].work.id)||0 };
     }
     const AUTO_GUESS_CONFIDENCE=0.85;
     const MIN_INFORMATIVE_ANSWERS=3;
+    const MIN_TOP_KNOWN_EVIDENCE=2;
     function render(){
       if(!candidates.length){
         $("game-panel").innerHTML=chatHeader(t("modeAkinator"))+'<div class="chat-stream">'+botMessage(t("noCandidate"))+'</div><div class="chat-controls"><button class="action" id="restart">'+t("restart")+'</button></div>';
         $("restart").onclick=()=>location.reload();return;
       }
       const top=getTopConfidence();
-      if(top&&informativeAnswerCount>=MIN_INFORMATIVE_ANSWERS&&top.confidence>=AUTO_GUESS_CONFIDENCE){
+      if(top&&informativeAnswerCount>=MIN_INFORMATIVE_ANSWERS&&top.knownEvidence>=MIN_TOP_KNOWN_EVIDENCE&&top.confidence>=AUTO_GUESS_CONFIDENCE){
         confirmGuess(top.work,top.confidence);
         return;
       }
@@ -258,7 +262,11 @@
       const updateScores=(kind)=>{
         if(kind!=="unknown")informativeAnswerCount++;
         const likelihood={yes:{true:0.95,false:0.05,unknown:0.5},no:{true:0.05,false:0.95,unknown:0.5},probablyYes:{true:0.70,false:0.30,unknown:0.5},probablyNo:{true:0.30,false:0.70,unknown:0.5}}[kind];
-        if(likelihood)candidates.forEach(w=>{const v=q.test(w),key=v===true?"true":v===false?"false":"unknown";candidateScores.set(w.id,(candidateScores.get(w.id)||0)+Math.log(likelihood[key]));});
+        if(likelihood)candidates.forEach(w=>{
+          const v=q.test(w),key=v===true?"true":v===false?"false":"unknown";
+          if(v===true||v===false)knownEvidenceCounts.set(w.id,(knownEvidenceCounts.get(w.id)||0)+1);
+          candidateScores.set(w.id,(candidateScores.get(w.id)||0)+Math.log(likelihood[key]));
+        });
       };
       $("yes").onclick=()=>{chatHistory.push({role:"user",text:t("yes")});updateScores("yes");render();};
       $("no").onclick=()=>{chatHistory.push({role:"user",text:t("no")});updateScores("no");render();};
