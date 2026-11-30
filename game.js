@@ -173,18 +173,24 @@
       return features;
     };
     function chooseQuestion(options){
+      // Expected information gain: balanced answers are valuable, but only
+      // when enough candidate records actually contain the relevant attribute.
       const ranked=options.map(q=>{
-        const knownWeight=q.yesWeight+q.noWeight;
-        const balance=knownWeight?1-Math.abs(q.yesWeight-q.noWeight)/knownWeight:0;
-        const totalWeight=knownWeight+q.unknownWeight;
-        const unknownPenalty=totalWeight?q.unknownWeight/totalWeight:1;
+        const yes=q.yesWeight, no=q.noWeight, unknown=q.unknownWeight;
+        const known=yes+no, total=known+unknown;
+        if(!known||!total)return {...q,score:-Infinity};
+        const p=yes/known;
+        const entropy=-(p>0?p*Math.log2(p):0)-(p<1?(1-p)*Math.log2(1-p):0);
+        const coverage=known/total;
         const recentCount=recentFamilies.slice(-4).filter(f=>f===q.family).length;
         const repeatPenalty=Math.min(0.4,recentCount*0.1+(recentFamilies.at(-1)===q.family?0.2:0));
-        return {...q,score:balance-unknownPenalty*0.35-repeatPenalty};
-      }).sort((a,b)=>b.score-a.score);
+        return {...q,score:entropy*coverage-repeatPenalty};
+      }).filter(q=>Number.isFinite(q.score)&&q.score>0)
+        .sort((a,b)=>b.score-a.score);
       if(!ranked.length)return null;
+      // Randomize among near-optimal questions to keep separate sessions varied.
       const best=ranked[0].score;
-      const shortlist=ranked.filter(q=>q.score>=best-0.16).slice(0,Math.min(5,ranked.length));
+      const shortlist=ranked.filter(q=>q.score>=best-0.08).slice(0,Math.min(5,ranked.length));
       return shortlist[Math.floor(Math.random()*shortlist.length)];
     }
     function render(){
