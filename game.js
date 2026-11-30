@@ -7,7 +7,7 @@
       back:"トップへ戻る", loading:"作品データを読み込んでいます…", loadError:"作品データを読み込めませんでした。時間をおいて再読み込みしてください。",
       noData:"利用できる作品データがありません。", question:"質問", yes:"はい", no:"いいえ", unknown:"わからない",
       remaining:"候補", guess:"候補から選ぶ", guessed:"この作品ですか？", correct:"正解！", incorrect:"違います",
-      restart:"もう一度遊ぶ", allCandidates:"候補作品", candidates:"件", noCandidate:"条件に合う作品がなくなりました。最初からやり直してください。",
+      restart:"もう一度遊ぶ", allCandidates:"候補作品", candidates:"件", moreCandidates:"さらに表示", noCandidate:"条件に合う作品がなくなりました。最初からやり直してください。",
       modeAkinator:"アニメアキネーター", modeReverse:"逆アニメアキネーター",
       akiLead:"アニメを1作品思い浮かべてください。作品の形式や公開時期について質問し、候補を絞り込みます。",
       revLead:"ゲームが選んだアニメを、自由な質問で推理してください。登録されている作品情報から回答します。",
@@ -29,7 +29,7 @@
       back:"Back to home", loading:"Loading anime data…", loadError:"Could not load anime data. Please reload later.",
       noData:"No anime data is currently available.", question:"Question", yes:"Yes", no:"No", unknown:"Not sure",
       remaining:"Candidates", guess:"Choose from candidates", guessed:"Is this the anime?", correct:"Correct!", incorrect:"Not this one",
-      restart:"Play again", allCandidates:"Candidate titles", candidates:"titles", noCandidate:"No titles match these answers. Please restart.",
+      restart:"Play again", allCandidates:"Candidate titles", candidates:"titles", moreCandidates:"Show more", noCandidate:"No titles match these answers. Please restart.",
       modeAkinator:"Anime Akinator", modeReverse:"Reverse Anime Akinator",
       akiLead:"Think of an anime. Answer questions about its format and release period to narrow down the candidates.",
       revLead:"The game has selected an anime. Identify it by asking questions. Answers are based on the available catalogue data.",
@@ -102,12 +102,14 @@
       $("no").onclick=()=>{candidates=candidates.filter(w=>q.test(w)===false);render();};
       $("unknown").onclick=()=>render();
     }
-    function renderGuesses(){
-      const list=[...candidates].sort((a,b)=>(yearOf(b)||0)-(yearOf(a)||0)).slice(0,24);
-      $("game-panel").innerHTML='<div class="progress">'+t("count",{count:questionCount})+' · '+t("remaining")+' '+candidates.length+'</div><h2 class="question">'+t("resultTitle")+'</h2><p class="message">'+t("resultNote")+'</p><div class="candidate-list" id="candidate-list"></div><button class="action secondary" id="restart" style="margin-top:18px">'+t("restart")+'</button>';
+    function renderGuesses(offset=0){
+      const list=[...candidates].sort((a,b)=>a.title_ja.localeCompare(b.title_ja,"ja")).slice(offset,offset+24);
+      $("game-panel").innerHTML='<div class="progress">'+t("count",{count:questionCount})+' · '+t("remaining")+' '+candidates.length+'</div><h2 class="question">'+t("resultTitle")+'</h2><p class="message">'+t("resultNote")+'</p><div class="candidate-list" id="candidate-list"></div><div class="actions" id="candidate-actions" style="margin-top:18px"></div>';
       const wrap=$("candidate-list");
       list.forEach(w=>{const b=document.createElement("button");b.className="candidate";b.innerHTML='<strong>'+esc(w.title_ja)+'</strong><small>'+esc(meta(w))+'</small>';b.onclick=()=>confirmGuess(w);wrap.appendChild(b);});
-      $("restart").onclick=()=>location.reload();
+      const actions=$("candidate-actions");
+      if(offset+24<candidates.length){const more=document.createElement("button");more.className="action secondary";more.textContent=t("moreCandidates");more.onclick=()=>renderGuesses(offset+24);actions.appendChild(more);}
+      const restart=document.createElement("button");restart.className="action secondary";restart.textContent=t("restart");restart.onclick=()=>location.reload();actions.appendChild(restart);
     }
     function confirmGuess(w){
       $("game-panel").innerHTML='<div class="progress">'+t("remaining")+' '+candidates.length+'</div><h2 class="question">'+t("guessed")+'</h2><div class="candidate"><strong>'+esc(w.title_ja)+'</strong><small>'+esc(meta(w))+'</small></div><div class="actions" style="margin-top:18px"><button class="action" id="correct">'+t("correct")+'</button><button class="action secondary" id="wrong">'+t("incorrect")+'</button></div>';
