@@ -85,6 +85,23 @@
   function toHiragana(value){return String(value||"").replace(/[ァ-ヶ]/g,ch=>String.fromCharCode(ch.charCodeAt(0)-0x60));}
   function toKatakana(value){return String(value||"").replace(/[ぁ-ゖ]/g,ch=>String.fromCharCode(ch.charCodeAt(0)+0x60));}
   function normalizeTitle(value){return toHiragana(String(value||"").normalize("NFKC").toLocaleLowerCase()).replace(/[\s　・:：!！?？'’"「」『』（）()【】,.，．ー-]/g,"");}
+  function normalizeQuestion(value){
+    let s=toHiragana(String(value||"").normalize("NFKC").toLocaleLowerCase());
+    const aliases=[
+      [/てれびあにめ|てれびばんぐみ|tvしりーず/g,"tv"],
+      [/げきじょうばん|えいがさくひん|えいが|しねま/g,"movie"],
+      [/おりじなるびでお|おぶいえー/g,"ova"],
+      [/とくべつばんぐみ|とくべつへん/g,"special"],
+      [/こうかいねん|ほうそうねん|はつこうかいねん|はつほうそうねん/g,"ねん"],
+      [/なんねんにこうかい|なんねんにほうそう|いつこうかい|いつほうそう/g,"なんねん"],
+      [/なんわある|ぜんなんわ|えぴそーどすう/g,"わすう"],
+      [/せいさくすたじお|あにめーしょんすたじお|つくったかいしゃ|つくっているかいしゃ/g,"せいさくがいしゃ"],
+      [/こえのしゅつえん|こえをあてている|こえをたんとう/g,"せいゆう"],
+      [/とうじょうするひと|でてくるきゃらくたー/g,"とうじょうじんぶつ"]
+    ];
+    for(const [pattern,replacement] of aliases)s=s.replace(pattern,replacement);
+    return s.replace(/[\\s　・:：!！?？'’"「」『』（）()【】,.，．]/g,"");
+  }
   async function loadWorks(){
     const url=SUPABASE_URL+"/rest/v1/anime_works?select=id,title_ja,title_en,title_romaji,title_native,synonyms,format,status,season,season_year,start_date,end_date,episodes,duration_minutes,synopsis,country_of_origin,is_japanese_origin,official_site_url,source_payload,anime_work_genres(genre:anime_genres(name_ja,name_en,category)),anime_work_studios(studio:anime_studios(name)),anime_work_characters(character:anime_characters(name_ja,name_en))&content_review_status=neq.excluded&order=title_ja.asc&limit=1000";
     const r=await fetch(url,{headers:{apikey:SUPABASE_KEY,Authorization:"Bearer "+SUPABASE_KEY}});
@@ -256,8 +273,8 @@
   function answerQuestion(w,q){
     const raw=String(q||"").normalize("NFKC").toLocaleLowerCase();
     const hira=toHiragana(raw);
-    // Include both kana spellings so existing rule patterns accept either input style.
-    const s=[raw,hira,toKatakana(hira)].join(" "),y=yearOf(w);
+    // Include original, kana-normalized, and common paraphrase forms.
+    const s=[raw,hira,toKatakana(hira),normalizeQuestion(q)].join(" "),y=yearOf(w);
     const answer=(v)=>v===true?t("answerYes"):v===false?t("answerNo"):t("answerUnknown");
     const formats=[["TV",/テレビ|tv|tvアニメ|放送作品|tv series/],["MOVIE",/劇場|映画|movie|theatrical|film/],["OVA",/ova|オリジナルビデオ/],["SPECIAL",/スペシャル|特別番組|special/]];
     for(const [f,re] of formats)if(re.test(s))return answer(w.format?w.format===f:null);
