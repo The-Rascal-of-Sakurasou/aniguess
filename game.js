@@ -130,7 +130,7 @@
     const knownEvidenceCounts=new Map(allWorks.map(w=>[w.id,0]));
     const evidenceFamilies=new Map(allWorks.map(w=>[w.id,new Set()]));
     const staffFamilyIds=new Set(["director","music","series-composition","character-design","original-work","art-direction","screenplay","animation-direction","producer","series-director","editing","art-design","storyboard"]);
-    const evidenceDomain=family=>staffFamilyIds.has(family)?"staff":family==="genre-category:theme"?"theme":family.startsWith("genre-category:")?"genre":family;
+    const evidenceDomain=family=>family==="original-work"?"source-material":staffFamilyIds.has(family)?"staff":family==="genre-category:theme"?"theme":family.startsWith("genre-category:")?"genre":family;
     const featureList=(pool)=>{
       const features=[];
       const add=(id,family,text,test)=>{
