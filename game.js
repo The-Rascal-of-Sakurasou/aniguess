@@ -131,19 +131,22 @@
         const label=formatNames[f]||f;
         add("format:"+f,"format",lang==="ja"?"作品形式は"+label+"ですか？":"Is the format "+label+"?",w=>w.format?w.format===f:null);
       }
+      // Release period: ask one broad median split, never a list of exact-year questions.
+      // This avoids repeatedly asking near-identical questions as the candidate pool changes.
       const years=[...new Set(pool.map(yearOf).filter(Boolean))].sort((a,b)=>a-b);
-      for(const year of years)add("year:"+year,"release-period",t("year",{year}),w=>yearOf(w)===null?null:yearOf(w)===year);
-      const decades=[...new Set(years.map(decadeOf))].sort((a,b)=>a-b);
-      for(const d of decades)add("decade:"+d,"release-period",t("decade",{decade:d+"s"}),w=>{const y=yearOf(w);return y===null?null:decadeOf(y)===d;});
-      const yearThresholds=[...new Set([0.25,0.5,0.75].map(p=>Math.round(years[Math.min(years.length-1,Math.floor((years.length-1)*p))]/5)*5).filter(Boolean))];
-      for(const threshold of yearThresholds){
-        add("year-after:"+threshold,"release-period",t("yearAfter",{year:threshold}),w=>yearOf(w)===null?null:yearOf(w)>=threshold);
-        add("year-before:"+threshold,"release-period",t("yearBefore",{year:threshold}),w=>yearOf(w)===null?null:yearOf(w)<=threshold);
-      }
       if(years.length>=4){
-        const from=years[Math.floor((years.length-1)*0.25)],to=years[Math.floor((years.length-1)*0.75)];
-        const roundedFrom=Math.round(from/5)*5,roundedTo=Math.round(to/5)*5;
-        if(roundedFrom<roundedTo)add("year-range:"+roundedFrom+":"+roundedTo,"release-period",t("yearRange",{from:roundedFrom,to:roundedTo}),w=>yearOf(w)===null?null:yearOf(w)>=roundedFrom&&yearOf(w)<=roundedTo);
+        const middle=years[Math.floor((years.length-1)/2)];
+        const threshold=Math.round(middle/5)*5;
+        const splitId="release-split:"+threshold;
+        const alreadyAsked=[...asked].some(id=>id.startsWith("release-split:")&&Math.abs(Number(id.split(":")[1])-threshold)<5);
+        if(!alreadyAsked){
+          const older=pool.filter(w=>yearOf(w)!==null&&yearOf(w)<threshold).length;
+          const newer=pool.filter(w=>yearOf(w)!==null&&yearOf(w)>=threshold).length;
+          if(older&&newer){
+            const askAfter=older>=newer;
+            add(splitId,"release-period",askAfter?t("yearAfter",{year:threshold}):t("yearBefore",{year:threshold}),w=>yearOf(w)===null?null:(askAfter?yearOf(w)>=threshold:yearOf(w)<threshold));
+          }
+        }
       }
       const episodeValues=pool.map(w=>Number(w.episodes)).filter(n=>Number.isFinite(n)&&n>0).sort((a,b)=>a-b);
       const episodeThresholds=[...new Set([0.25,0.5,0.75].map(p=>episodeValues[Math.min(episodeValues.length-1,Math.floor((episodeValues.length-1)*p))]).filter(Boolean))];
@@ -197,13 +200,19 @@
         candidates.forEach((w,i)=>{const value=q.test(w);groups[value===true?"yes":value===false?"no":"unknown"].push(weights[i]);});
         const expectedRemaining=Object.values(groups).reduce((sum,group)=>{const mass=group.reduce((a,b)=>a+b,0);return sum+(mass/total)*entropy(group);},0);
         const gain=priorEntropy-expectedRemaining;
-        const recentCount=recentFamilies.slice(-5).filter(f=>f===q.family).length;
-        const recentFamily=recentFamilies.slice(-2).includes(q.family);
-        const penalty=Math.min(0.55,recentCount*0.09+(recentFamily?0.22:0));
+        const recentCount=recentFamilies.slice(-6).filter(f=>f===q.family).length;
+        const recentFamily=recentFamilies.slice(-3).includes(q.family);
+        // Strongly discourage repeating a question family within the last three turns.
+        const penalty=Math.min(1.25,recentCount*0.18+(recentFamily?0.85:0));
         return {...q,score:gain-penalty};
-      }).filter(q=>Number.isFinite(q.score)&&q.score>0.0001).sort((a,b)=>b.score-a.score);
+      }).filter(q=>Number.isFinite(q.score)&&q.score>0.0001)
+        .sort((a,b)=>b.score-a.score);
       if(!ranked.length)return null;
-      const best=ranked[0].score,shortlist=ranked.filter(q=>q.score>=best-0.035).slice(0,Math.min(4,ranked.length));
+      // Prefer a different family when possible; only relax the cooldown if all
+      // remaining informative questions belong to recently used families.
+      const fresh=ranked.filter(q=>!recentFamilies.slice(-3).includes(q.family));
+      const pool=fresh.length?fresh:ranked;
+      const best=pool[0].score,shortlist=pool.filter(q=>q.score>=best-0.05).slice(0,Math.min(4,pool.length));
       return shortlist[Math.floor(Math.random()*shortlist.length)];
     }
     // Convert the current log-likelihood scores into normalized confidence.
