@@ -248,6 +248,20 @@
       }
       const studios=[...new Set(pool.flatMap(w=>(w.anime_work_studios||[]).map(x=>x.studio?.name).filter(Boolean)))];
       for(const studio of studios)add("studio:"+studio,"studio",lang==="ja"?"制作会社に「"+studio+"」が含まれますか？":"Was it produced by "+studio+"?",w=>{const a=w.anime_work_studios||[];return a.length?a.some(x=>x.studio?.name===studio):null;});
+      // Cross-attribute questions combine two independently recorded facts.
+      const knownFormats=["TV","MOVIE","OVA","SPECIAL","ONA","OTHER"].filter(format=>pool.some(w=>w.format===format));
+      const knownGenres=[...new Set(pool.flatMap(w=>(w.anime_work_genres||[]).map(x=>x.genre?.name_ja||x.genre?.name_en).filter(Boolean)))];
+      for(const format of knownFormats){
+        for(const genre of knownGenres){
+          const label=formatNames[format]||format;
+          add("combo:format-genre:"+format+":"+genre,"cross-attribute",lang==="ja"?"作品形式が"+label+"で、ジャンルに「"+genre+"」を含みますか？":"Is it a "+label+" anime with the genre "+genre+"?",w=>{
+            if(!w.format)return null;
+            const rows=w.anime_work_genres||[];
+            if(!rows.length)return null;
+            return w.format===format&&rows.some(x=>(x.genre?.name_ja||x.genre?.name_en)===genre);
+          });
+        }
+      }
       const staffGroups=[
         {id:"director",pattern:/(?<!美術)(?:総)?監督|director/i,ja:"監督",en:"director"},
         {id:"music",pattern:/音楽|music|composer/i,ja:"音楽担当",en:"music composer"},
@@ -311,23 +325,27 @@
           if(answerMass>0)expectedPosteriorEntropy+=(answerMass/priorTotal)*entropy(posteriorWeights);
         }
         const informationGain=Math.max(0,priorEntropy-expectedPosteriorEntropy);
-        const recentCount=recentFamilies.slice(-5).filter(f=>f===q.family).length;
-        const repeatedImmediately=recentFamilies.at(-1)===q.family;
-        // Diversity is a small tie-breaker, never strong enough to outweigh
-        // a materially more informative question.
-        const diversityPenalty=Math.min(0.12,recentCount*0.018+(repeatedImmediately?0.035:0));
-        return {...q,score:informationGain-diversityPenalty,informationGain};
+        const recent=recentFamilies.slice(-6);
+        const recentCount=recent.filter(f=>f===q.family).length;
+        const repeatedImmediately=recent.at(-1)===q.family;
+        const knownMass=Math.max(0.000001,q.yesWeight+q.noWeight);
+        const unknownRatio=q.unknownWeight/(knownMass+q.unknownWeight);
+        const imbalance=Math.abs(q.yesWeight-q.noWeight)/knownMass;
+        const missingDataPenalty=unknownRatio*0.16;
+        const balancePenalty=Math.max(0,imbalance-0.65)*0.035;
+        const diversityPenalty=Math.min(0.22,recentCount*0.045+(repeatedImmediately?0.055:0));
+        const score=informationGain-missingDataPenalty-balancePenalty-diversityPenalty;
+        return {...q,score,informationGain,unknownRatio};
       }).filter(q=>Number.isFinite(q.score)&&q.informationGain>0.00001)
         .sort((a,b)=>b.score-a.score);
       if(!ranked.length)return null;
-      // Prefer a different question family from the last two turns. If the
-      // remaining catalogue has no useful alternative, relax the cooldown.
-      const diversified=ranked.filter(q=>!recentFamilies.slice(-2).includes(q.family));
+      // Avoid asking the same family repeatedly; relax the cooldown only
+      // when the remaining candidate set offers no useful alternative.
+      const recent=recentFamilies.slice(-5);
+      const diversified=ranked.filter(q=>recent.filter(f=>f===q.family).length<2);
       const pool=diversified.length?diversified:ranked;
       const best=pool[0].score;
-      // A small random choice among near-equal questions prevents a fixed,
-      // predictable sequence without sacrificing meaningful information gain.
-      const shortlist=pool.filter(q=>q.score>=best-0.015).slice(0,Math.min(3,pool.length));
+      const shortlist=pool.filter(q=>q.score>=best-Math.max(0.015,Math.abs(best)*0.025)).slice(0,Math.min(4,pool.length));
       return shortlist[Math.floor(Math.random()*shortlist.length)];
     }
     // Convert the current log-likelihood scores into normalized confidence.
