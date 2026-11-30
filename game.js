@@ -128,6 +128,9 @@
     // A high posterior is not sufficient when the leading title has little
     // directly verified metadata behind the answers.
     const knownEvidenceCounts=new Map(allWorks.map(w=>[w.id,0]));
+    const evidenceFamilies=new Map(allWorks.map(w=>[w.id,new Set()]));
+    const staffFamilyIds=new Set(["director","music","series-composition","character-design","original-work","art-direction","screenplay","animation-direction","producer","series-director","editing","art-design","storyboard"]);
+    const evidenceDomain=family=>staffFamilyIds.has(family)?"staff":family.startsWith("genre-category:")?"genre":family;
     const featureList=(pool)=>{
       const features=[];
       const add=(id,family,text,test)=>{
@@ -317,8 +320,14 @@
       }).filter(q=>Number.isFinite(q.score)&&q.informationGain>0.00001)
         .sort((a,b)=>b.score-a.score);
       if(!ranked.length)return null;
-      const best=ranked[0].score;
-      const shortlist=ranked.filter(q=>q.score>=best-0.001).slice(0,Math.min(3,ranked.length));
+      // Prefer a different question family from the last two turns. If the
+      // remaining catalogue has no useful alternative, relax the cooldown.
+      const diversified=ranked.filter(q=>!recentFamilies.slice(-2).includes(q.family));
+      const pool=diversified.length?diversified:ranked;
+      const best=pool[0].score;
+      // A small random choice among near-equal questions prevents a fixed,
+      // predictable sequence without sacrificing meaningful information gain.
+      const shortlist=pool.filter(q=>q.score>=best-0.015).slice(0,Math.min(3,pool.length));
       return shortlist[Math.floor(Math.random()*shortlist.length)];
     }
     // Convert the current log-likelihood scores into normalized confidence.
@@ -364,7 +373,15 @@
         if(!likelihood)return;
         candidates.forEach(w=>{
           const v=q.test(w),key=v===true?"true":v===false?"false":"unknown";
-          if(v===true||v===false)knownEvidenceCounts.set(w.id,(knownEvidenceCounts.get(w.id)||0)+1);
+          if(v===true||v===false){
+            const domains=evidenceFamilies.get(w.id)||new Set();
+            const domain=evidenceDomain(q.family);
+            if(!domains.has(domain)){
+              domains.add(domain);
+              evidenceFamilies.set(w.id,domains);
+              knownEvidenceCounts.set(w.id,domains.size);
+            }
+          }
           candidateScores.set(w.id,(candidateScores.get(w.id)||0)+Math.log(likelihood[key]));
         });
       };
