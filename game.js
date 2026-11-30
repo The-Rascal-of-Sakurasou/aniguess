@@ -14,6 +14,10 @@
       formatTV:"思い浮かべた作品はテレビアニメですか？", formatMOVIE:"思い浮かべた作品は劇場公開作品ですか？",
       formatOVA:"思い浮かべた作品はOVAですか？", formatSPECIAL:"思い浮かべた作品は特別番組・スペシャルですか？",
       decade:"思い浮かべた作品の初回公開・放送は{decade}ですか？", year:"思い浮かべた作品の初回公開・放送は{year}年ですか？",
+      yearAfter:"{year}年以降に公開・放送された作品ですか？", yearBefore:"{year}年以前に公開・放送された作品ですか？", yearRange:"{from}年から{to}年の間に公開・放送された作品ですか？",
+      episodesAtMost:"全{n}話以下の作品ですか？", episodesAtLeast:"全{n}話以上の作品ですか？",
+      directorQuestion:"監督は「{value}」ですか？", voiceActorQuestion:"出演声優に「{value}」がいますか？", characterQuestion:"「{value}」というキャラクターが登場しますか？",
+      questionLimit:"20問に達しました。残った候補から作品を選んでください。", guessLimit:"3回推測しましたが、正解にたどり着けませんでした。",
       resultTitle:"候補作品", resultNote:"候補から作品を選んでください。該当作品がなければ「違います」で次の候補を表示します。",
       reversePrompt:"この作品について質問してください", ask:"質問する", selected:"今回の作品",
       answerYes:"はい", answerNo:"いいえ", answerUnknown:"登録情報からは判断できません",
@@ -21,8 +25,8 @@
       unknownYear:"公開・放送年が登録されていません", unknownEpisodes:"話数は登録されていません",
       yearQuestion:"公開・放送年は{year}年ですか？", decadeQuestion:"公開・放送時期は{decade}ですか？",
       formatQuestion:"この作品は{format}ですか？", episodesQuestion:"この作品は{n}話ですか？",
-      hint:"現在の試作版は、登録済みの作品形式・公開年・話数に基づいて回答します。あらすじや制作会社など、未登録の情報には回答できません。",
-      noYear:"公開年不明", titlePlaceholder:"例：この作品は2000年代ですか？", count:"質問数：{count}",
+      hint:"登録済みの公開時期・作品形式・制作会社・スタッフ・声優・登場人物の情報から回答します。未登録の情報は推測しません。",
+      noYear:"公開年不明", titlePlaceholder:"例：2010年以降の作品ですか？", count:"質問数：{count}",
       sourceNotice:"作品データ：メディア芸術データベース（MADB）。作品情報は順次拡充中です。"
     },
     en: {
@@ -36,6 +40,10 @@
       formatTV:"Is your anime a TV series?", formatMOVIE:"Was your anime released as a theatrical film?",
       formatOVA:"Is your anime an OVA?", formatSPECIAL:"Is your anime a TV special?",
       decade:"Was your anime first released or broadcast in the {decade}?", year:"Was your anime first released or broadcast in {year}?",
+      yearAfter:"Was it first released in or after {year}?", yearBefore:"Was it first released in or before {year}?", yearRange:"Was it first released between {from} and {to}?",
+      episodesAtMost:"Does it have {n} episodes or fewer?", episodesAtLeast:"Does it have {n} episodes or more?",
+      directorQuestion:"Was it directed by {value}?", voiceActorQuestion:"Does its voice cast include {value}?", characterQuestion:"Does it feature a character named {value}?",
+      questionLimit:"You have reached 20 questions. Choose from the remaining candidates.", guessLimit:"You used all three guesses without finding the answer.",
       resultTitle:"Possible titles", resultNote:"Choose a title. If it is not correct, select “Not this one” to see another candidate.",
       reversePrompt:"Ask a question about this anime", ask:"Ask", selected:"Selected title",
       answerYes:"Yes", answerNo:"No", answerUnknown:"This cannot be determined from the available data",
@@ -43,8 +51,8 @@
       unknownYear:"Release year is not listed", unknownEpisodes:"Episode count is not listed",
       yearQuestion:"Was this anime released in {year}?", decadeQuestion:"Was this anime released in the {decade}?",
       formatQuestion:"Is this a {format}?", episodesQuestion:"Does this anime have {n} episodes?",
-      hint:"This prototype answers using registered format, release year, and episode count. It cannot yet answer questions about synopsis, studios, or other missing data.",
-      noYear:"Release year unknown", titlePlaceholder:"e.g. Was this anime released in the 2000s?", count:"Questions: {count}",
+      hint:"Answers use registered release dates, format, studios, staff, voice cast, and characters. Missing information is not guessed.",
+      noYear:"Release year unknown", titlePlaceholder:"e.g. Was this anime released in or after 2010?", count:"Questions: {count}",
       sourceNotice:"Catalogue source: Media Arts Database (MADB). More anime information is being added."
     }
   };
@@ -75,7 +83,7 @@
   function meta(w){const y=yearOf(w);return [formatNames[w.format]||w.format||"—",y?y+(lang==="ja"?"年":"") : t("noYear")].join(" / ");}
   function normalizeTitle(value){return String(value||"").normalize("NFKC").toLocaleLowerCase().replace(/[\s　・:：!！?？'’"「」『』（）()【】,.，．ー-]/g,"");}
   async function loadWorks(){
-    const url=SUPABASE_URL+"/rest/v1/anime_works?select=id,title_ja,title_en,title_romaji,title_native,synonyms,format,status,season,season_year,start_date,end_date,episodes,duration_minutes,synopsis,country_of_origin,is_japanese_origin,official_site_url,anime_work_genres(genre:anime_genres(name_ja,name_en,category)),anime_work_studios(studio:anime_studios(name)),anime_work_characters(character:anime_characters(name_ja,name_en))&content_review_status=neq.excluded&order=title_ja.asc&limit=1000";
+    const url=SUPABASE_URL+"/rest/v1/anime_works?select=id,title_ja,title_en,title_romaji,title_native,synonyms,format,status,season,season_year,start_date,end_date,episodes,duration_minutes,synopsis,country_of_origin,is_japanese_origin,official_site_url,source_payload,anime_work_genres(genre:anime_genres(name_ja,name_en,category)),anime_work_studios(studio:anime_studios(name)),anime_work_characters(character:anime_characters(name_ja,name_en))&content_review_status=neq.excluded&order=title_ja.asc&limit=1000";
     const r=await fetch(url,{headers:{apikey:SUPABASE_KEY,Authorization:"Bearer "+SUPABASE_KEY}});
     if(!r.ok) throw new Error("HTTP "+r.status);
     const rows=await r.json();
@@ -83,7 +91,8 @@
   }
   function showError(message){$("game-panel").innerHTML='<p class="message" role="alert">'+esc(message)+'</p><button class="action secondary" id="retry">'+(lang==="ja"?"再読み込み":"Reload")+'</button>';$("retry").onclick=()=>location.reload();}
   function renderAkinator(works){
-    let candidates=[...works],asked=new Set(),questionCount=0,chatHistory=[],recentFamilies=[];
+    let candidates=[...works],asked=new Set(),questionCount=0,guessCount=0,chatHistory=[],recentFamilies=[];
+    const maxQuestions=20,maxGuesses=3;
     const featureList=(pool)=>{
       const features=[];
       const add=(id,family,text,test)=>{
@@ -100,6 +109,21 @@
       for(const year of years)add("year:"+year,"release",t("year",{year}),w=>yearOf(w)===null?null:yearOf(w)===year);
       const decades=[...new Set(years.map(decadeOf))].sort((a,b)=>a-b);
       for(const d of decades)add("decade:"+d,"release",t("decade",{decade:d+"s"}),w=>{const y=yearOf(w);return y===null?null:decadeOf(y)===d;});
+      const yearThresholds=[...new Set([0.25,0.5,0.75].map(p=>years[Math.min(years.length-1,Math.floor((years.length-1)*p))]).filter(Boolean))];
+      for(const threshold of yearThresholds){
+        add("year-after:"+threshold,"release",t("yearAfter",{year:threshold}),w=>yearOf(w)===null?null:yearOf(w)>=threshold);
+        add("year-before:"+threshold,"release",t("yearBefore",{year:threshold}),w=>yearOf(w)===null?null:yearOf(w)<=threshold);
+      }
+      if(years.length>=4){
+        const from=years[Math.floor((years.length-1)*0.25)],to=years[Math.floor((years.length-1)*0.75)];
+        if(from<to)add("year-range:"+from+":"+to,"release",t("yearRange",{from,to}),w=>yearOf(w)===null?null:yearOf(w)>=from&&yearOf(w)<=to);
+      }
+      const episodeValues=pool.map(w=>Number(w.episodes)).filter(n=>Number.isFinite(n)&&n>0).sort((a,b)=>a-b);
+      const episodeThresholds=[...new Set([0.25,0.5,0.75].map(p=>episodeValues[Math.min(episodeValues.length-1,Math.floor((episodeValues.length-1)*p))]).filter(Boolean))];
+      for(const threshold of episodeThresholds){
+        add("episodes-at-most:"+threshold,"length",t("episodesAtMost",{n:threshold}),w=>w.episodes==null?null:Number(w.episodes)<=threshold);
+        add("episodes-at-least:"+threshold,"length",t("episodesAtLeast",{n:threshold}),w=>w.episodes==null?null:Number(w.episodes)>=threshold);
+      }
       const statuses=[...new Set(pool.map(w=>w.status).filter(Boolean))];
       for(const status of statuses)add("status:"+status,"release",lang==="ja"?"作品の公開・放送状態は「"+status+"」ですか？":"Is its release status "+status+"?",w=>w.status? w.status===status:null);
       const seasons=[...new Set(pool.map(w=>w.season).filter(Boolean))];
@@ -117,6 +141,12 @@
       for(const genre of genres)add("genre:"+genre,"genre",lang==="ja"?"ジャンルに「"+genre+"」が含まれますか？":"Does it include the genre "+genre+"?",w=>{const a=w.anime_work_genres||[];return a.length?a.some(x=>(x.genre?.name_ja||x.genre?.name_en)===genre):null;});
       const studios=[...new Set(pool.flatMap(w=>(w.anime_work_studios||[]).map(x=>x.studio?.name).filter(Boolean)))];
       for(const studio of studios)add("studio:"+studio,"production",lang==="ja"?"制作会社に「"+studio+"」が含まれますか？":"Was it produced by "+studio+"?",w=>{const a=w.anime_work_studios||[];return a.length?a.some(x=>x.studio?.name===studio):null;});
+      const directors=[...new Set(pool.flatMap(w=>(Array.isArray(w.source_payload?.staff_entries)?w.source_payload.staff_entries:[]).filter(x=>x&&x.name&&/監督|director/i.test(x.role||"")).map(x=>x.name.trim()).filter(Boolean)))];
+      for(const name of directors)add("director:"+name,"staff",t("directorQuestion",{value:name}),w=>{const a=Array.isArray(w.source_payload?.staff_entries)?w.source_payload.staff_entries:[];const d=a.filter(x=>x&&x.name&&/監督|director/i.test(x.role||""));return d.length?d.some(x=>x.name.trim()===name):null;});
+      const voiceActors=[...new Set(pool.flatMap(w=>(Array.isArray(w.source_payload?.cast_entries)?w.source_payload.cast_entries:[]).map(x=>x?.voice_actor).filter(Boolean)))];
+      for(const name of voiceActors)add("voice-actor:"+name,"cast",t("voiceActorQuestion",{value:name}),w=>{const a=Array.isArray(w.source_payload?.cast_entries)?w.source_payload.cast_entries:[];const v=a.map(x=>x?.voice_actor).filter(Boolean);return v.length?v.includes(name):null;});
+      const castCharacters=[...new Set(pool.flatMap(w=>(Array.isArray(w.source_payload?.cast_entries)?w.source_payload.cast_entries:[]).map(x=>x?.character).filter(Boolean)))];
+      for(const name of castCharacters)add("cast-character:"+name,"cast",t("characterQuestion",{value:name}),w=>{const a=Array.isArray(w.source_payload?.cast_entries)?w.source_payload.cast_entries:[];const v=a.map(x=>x?.character).filter(Boolean);return v.length?v.includes(name):null;});
       const characters=[...new Set(pool.flatMap(w=>(w.anime_work_characters||[]).map(x=>x.character?.name_ja||x.character?.name_en).filter(Boolean)))];
       for(const character of characters)add("character:"+character,"cast",lang==="ja"?"「"+character+"」というキャラクターが登場しますか？":"Does it feature the character "+character+"?",w=>{const a=w.anime_work_characters||[];return a.length?a.some(x=>(x.character?.name_ja||x.character?.name_en)===character):null;});
       return features.filter(f=>{
@@ -147,18 +177,18 @@
     function render(){
       const count=candidates.length;
       if(!count){$("game-panel").innerHTML=chatHeader(t("modeAkinator"))+'<div class="chat-stream">'+botMessage(t("noCandidate"))+'</div><div class="chat-controls"><button class="action" id="restart">'+t("restart")+'</button></div>';$("restart").onclick=()=>location.reload();return;}
-      if(count<=6){renderGuesses();return;}
+      if(count<=6||questionCount>=maxQuestions){renderGuesses();return;}
       const q=chooseQuestion(featureList(candidates));
       if(!q){renderGuesses();return;}
       asked.add(q.id);recentFamilies.push(q.family);questionCount++;chatHistory.push({role:"bot",text:q.text});
-      $("game-panel").innerHTML=chatHeader(t("modeAkinator"))+'<div class="chat-stream">'+chatProgress(t("question"),questionCount,12)+chatHistory.map(m=>m.role==="user"?userMessage(esc(m.text)):botMessage(esc(m.text))).join("")+'</div><div class="chat-controls"><div class="chat-answer-list"><button class="action" id="yes">'+t("yes")+'</button><button class="action secondary" id="no">'+t("no")+'</button><button class="action secondary" id="unknown">'+t("unknown")+'</button></div><p class="chat-hint">'+t("sourceNotice")+'</p></div>';
+      $("game-panel").innerHTML=chatHeader(t("modeAkinator"))+'<div class="chat-stream">'+chatProgress(t("question"),questionCount,maxQuestions)+chatHistory.map(m=>m.role==="user"?userMessage(esc(m.text)):botMessage(esc(m.text))).join("")+'</div><div class="chat-controls"><div class="chat-answer-list"><button class="action" id="yes">'+t("yes")+'</button><button class="action secondary" id="no">'+t("no")+'</button><button class="action secondary" id="unknown">'+t("unknown")+'</button></div><p class="chat-hint">'+t("sourceNotice")+'</p></div>';
       $("yes").onclick=()=>{chatHistory.push({role:"user",text:t("yes")});candidates=candidates.filter(w=>q.test(w)!==false);render();};
       $("no").onclick=()=>{chatHistory.push({role:"user",text:t("no")});candidates=candidates.filter(w=>q.test(w)!==true);render();};
       $("unknown").onclick=()=>{chatHistory.push({role:"user",text:t("unknown")});render();};
     }
     function renderGuesses(offset=0){
       const list=[...candidates].sort((a,b)=>a.title_ja.localeCompare(b.title_ja,"ja")).slice(offset,offset+24);
-      $("game-panel").innerHTML=chatHeader(t("resultTitle"))+'<div class="chat-stream">'+chatProgress(t("count",{count:questionCount}),questionCount,12)+botMessage(t("resultNote"))+'<div class="chat-candidates" id="candidate-list"></div><div class="chat-result-actions" id="candidate-actions"></div></div>';
+      $("game-panel").innerHTML=chatHeader(t("resultTitle"))+'<div class="chat-stream">'+chatProgress(t("count",{count:questionCount}),questionCount,maxQuestions)+botMessage(t("resultNote"))+botMessage(lang==="ja"?"残り推測回数："+(maxGuesses-guessCount):"Guesses left: "+(maxGuesses-guessCount))+'<div class="chat-candidates" id="candidate-list"></div><div class="chat-result-actions" id="candidate-actions"></div></div>';
       const wrap=$("candidate-list");
       list.forEach(w=>{const b=document.createElement("button");b.className="candidate";b.innerHTML='<strong>'+esc(w.title_ja)+'</strong><small>'+esc(meta(w))+'</small>';b.onclick=()=>confirmGuess(w);wrap.appendChild(b);});
       const actions=$("candidate-actions");
@@ -168,19 +198,32 @@
     function confirmGuess(w){
       $("game-panel").innerHTML=chatHeader(t("modeAkinator"))+'<div class="chat-stream">'+botMessage(t("guessed"))+userMessage('<strong>'+esc(w.title_ja)+'</strong><span class="chat-meta">'+esc(meta(w))+'</span>')+'<div class="candidate-image chat-image" id="candidate-image"></div></div><div class="chat-controls"><div class="chat-answer-list"><button class="action" id="correct">'+t("correct")+'</button><button class="action secondary" id="wrong">'+t("incorrect")+'</button></div></div>';
       $("correct").onclick=()=>{$("game-panel").innerHTML=chatHeader(t("modeAkinator"))+'<div class="chat-stream">'+botMessage(t("correct"))+'</div><div class="chat-controls"><button class="action" id="again">'+t("restart")+'</button></div>';$("again").onclick=()=>location.reload();};
-      $("wrong").onclick=()=>{candidates=candidates.filter(x=>x.id!==w.id);renderGuesses();};
+      $("wrong").onclick=()=>{
+        guessCount++;
+        candidates=candidates.filter(x=>x.id!==w.id);
+        if(guessCount>=maxGuesses){
+          $("game-panel").innerHTML=chatHeader(t("modeAkinator"))+'<div class="chat-stream">'+botMessage(t("guessLimit"))+'</div><div class="chat-controls"><button class="action" id="again">'+t("restart")+'</button></div>';
+          $("again").onclick=()=>location.reload();
+          return;
+        }
+        renderGuesses();
+      };
     }
     render();
   }
   function renderReverse(works){
     const target=works[Math.floor(Math.random()*works.length)];
     let questionCount=0;
+    const maxQuestions=20;
     $("game-panel").innerHTML=chatHeader(t("modeReverse"))+'<div class="chat-stream" id="chat-stream">'+botMessage(t("reversePrompt"))+'</div><div class="chat-controls"><form class="chat-composer" id="ask-form"><input id="ask-input" type="text" maxlength="180" required placeholder="'+esc(t("titlePlaceholder"))+'"><button class="action" type="submit">'+t("ask")+'</button></form><div class="chat-tools"><button class="action secondary" id="give-up">'+(lang==="ja"?"答えを見る":"Reveal answer")+'</button><button class="action secondary" id="restart">'+t("restart")+'</button></div><p class="chat-hint">'+t("hint")+'</p></div>';
     $("ask-form").addEventListener("submit",e=>{
       e.preventDefault();const q=$("ask-input").value.trim();if(!q)return;
       const result=answerQuestion(target,q);
       questionCount++;
-      const stream=$("chat-stream");const user=document.createElement("div");user.className="chat-row user";const userBubble=document.createElement("div");userBubble.className="chat-bubble";userBubble.textContent=q;user.appendChild(userBubble);const bot=document.createElement("div");bot.className="chat-row bot";const avatar=document.createElement("div");avatar.className="chat-mini-avatar";avatar.textContent="A";const bubble=document.createElement("div");bubble.className="chat-bubble";bubble.textContent=result;bot.append(avatar,bubble);stream.append(user,bot);stream.scrollTop=stream.scrollHeight;$("ask-input").value="";$("ask-input").focus();
+      const stream=$("chat-stream");const user=document.createElement("div");user.className="chat-row user";const userBubble=document.createElement("div");userBubble.className="chat-bubble";userBubble.textContent=q;user.appendChild(userBubble);const bot=document.createElement("div");bot.className="chat-row bot";const avatar=document.createElement("div");avatar.className="chat-mini-avatar";avatar.textContent="A";const bubble=document.createElement("div");bubble.className="chat-bubble";bubble.textContent=result;bot.append(avatar,bubble);stream.append(user,bot);stream.scrollTop=stream.scrollHeight;$("ask-input").value="";
+      if(questionCount>=maxQuestions){
+        const end=document.createElement("div");end.className="chat-row bot";const endAvatar=document.createElement("div");endAvatar.className="chat-mini-avatar";endAvatar.textContent="A";const endBubble=document.createElement("div");endBubble.className="chat-bubble";endBubble.textContent=t("questionLimit");end.append(endAvatar,endBubble);stream.appendChild(end);$("ask-input").disabled=true;$("ask-form").querySelector("button").disabled=true;
+      }else{$("ask-input").focus();}
     });
     $("give-up").onclick=()=>{$("game-panel").innerHTML=chatHeader(t("modeReverse"))+'<div class="chat-stream">'+botMessage(lang==="ja"?"正解はこちらです。":"Here is the answer.")+userMessage('<strong>'+esc(target.title_ja)+'</strong><span class="chat-meta">'+esc(meta(target))+'</span>')+'<div class="candidate-image chat-image" id="reverse-image"></div></div><div class="chat-controls"><button class="action" id="again">'+t("restart")+'</button></div>';$("again").onclick=()=>location.reload();};
     $("restart").onclick=()=>location.reload();
@@ -207,12 +250,39 @@
     if(durationMatch&&/長さ|時間|duration|runtime/.test(s))return w.duration_minutes==null?t("answerUnknown"):answer(w.duration_minutes===Number(durationMatch[1]));
         const decadeMatch=s.match(/(19|20)\d0年代|(19|20)\d{2}年代/);
     if(decadeMatch){const d=Number(decadeMatch[0].match(/\d{4}/)?.[0]||decadeMatch[0].match(/\d{3}/)?.[0]);const decade=decadeMatch[0].includes("年代")?Math.floor(d/10)*10:d;return y===null?t("answerUnknown"):answer(decadeOf(y)===decade);}
+    const yearAfter=s.match(/(19|20)\d{2}年\s*(?:以降|から|より後)/);
+    if(yearAfter)return y===null?t("answerUnknown"):answer(y>=Number(yearAfter[0].match(/\d{4}/)[0]));
+    const yearBefore=s.match(/(19|20)\d{2}年\s*(?:以前|まで|より前)/);
+    if(yearBefore)return y===null?t("answerUnknown"):answer(y<=Number(yearBefore[0].match(/\d{4}/)[0]));
+    const yearRange=s.match(/((?:19|20)\d{2})年?\s*(?:から|〜|～|to)\s*((?:19|20)\d{2})年?/i);
+    if(yearRange)return y===null?t("answerUnknown"):answer(y>=Number(yearRange[1])&&y<=Number(yearRange[2]));
     const yearMatch=s.match(/(19|20)\d{2}年/);
     if(yearMatch)return y===null?t("answerUnknown"):answer(y===Number(yearMatch[0].slice(0,4)));
+    const episodeMax=s.match(/(\d+)話\s*(?:以下|まで|以内)/);
+    if(episodeMax)return w.episodes==null?t("answerUnknown"):answer(Number(w.episodes)<=Number(episodeMax[1]));
+    const episodeMin=s.match(/(\d+)話\s*(?:以上|から)/);
+    if(episodeMin)return w.episodes==null?t("answerUnknown"):answer(Number(w.episodes)>=Number(episodeMin[1]));
     const episodeMatch=s.match(/(\d+)話/);
     if(episodeMatch)return w.episodes==null?t("answerUnknown"):answer(w.episodes===Number(episodeMatch[1]));
     if(/何年|いつ.*公開|いつ.*放送|公開年|放送年/.test(s))return y===null?t("unknownYear"):(lang==="ja"?y+"年":String(y));
     if(/何話|話数|エピソード数/.test(s))return w.episodes==null?t("unknownEpisodes"):(lang==="ja"?w.episodes+"話":w.episodes+" episodes");
+    const mentioned=(values)=>values.find(v=>v&&normalizeTitle(s).includes(normalizeTitle(v)));
+    if(/制作会社|スタジオ|制作|studio|animation studio/i.test(s)){
+      const names=(w.anime_work_studios||[]).map(x=>x.studio?.name).filter(Boolean);
+      if(mentioned(names))return t("answerYes");
+    }
+    if(/監督|director/i.test(s)){
+      const staff=Array.isArray(w.source_payload?.staff_entries)?w.source_payload.staff_entries:[];
+      if(mentioned(staff.filter(x=>x&&x.name&&/監督|director/i.test(x.role||"")).map(x=>x.name)))return t("answerYes");
+    }
+    if(/声優|cv|voice actor|cast/i.test(s)){
+      const cast=Array.isArray(w.source_payload?.cast_entries)?w.source_payload.cast_entries:[];
+      if(mentioned(cast.map(x=>x?.voice_actor).filter(Boolean)))return t("answerYes");
+    }
+    if(/登場人物|キャラクター|character/i.test(s)){
+      const cast=Array.isArray(w.source_payload?.cast_entries)?w.source_payload.cast_entries:[];
+      if(mentioned(cast.map(x=>x?.character).filter(Boolean)))return t("answerYes");
+    }
     return t("unsupported");
   }
   loadWorks().then(works=>{
