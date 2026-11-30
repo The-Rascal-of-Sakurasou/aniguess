@@ -78,8 +78,8 @@ Project ID: `ztyngkrthfwtguuoxrwg`
 
 主なテーブル：
 
-- `anime_works)：ゲームで扱う正規作品データ
-- `anime_work_sources)：外部データ源のIDと正規作品IDの対応
+- `anime_works`：ゲームで扱う正規作品データ
+- `anime_work_sources`：外部データ源のIDと正規作品IDの対応
 - `anime_genres` / `anime_work_genres)：ジャンル
 - `anime_studios` / `anime_work_studios)：制作会社
 - `anime_people` / `anime_work_staff)：人物・スタッフ（正規化作業は未完了）
