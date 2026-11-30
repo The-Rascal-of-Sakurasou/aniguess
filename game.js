@@ -138,13 +138,13 @@
         const middle=years[Math.floor((years.length-1)/2)];
         const threshold=Math.round(middle/5)*5;
         const splitId="release-split:"+threshold;
-        const alreadyAsked=[...asked].some(id=>id.startsWith("release-split:")&&Math.abs(Number(id.split(":")[1])-threshold)<5);
+        const alreadyAsked=[...asked].some(id=>id.startsWith("release-split:"));
         if(!alreadyAsked){
           const older=pool.filter(w=>yearOf(w)!==null&&yearOf(w)<threshold).length;
           const newer=pool.filter(w=>yearOf(w)!==null&&yearOf(w)>=threshold).length;
           if(older&&newer){
             const askAfter=older>=newer;
-            add(splitId,"release-period",askAfter?t("yearAfter",{year:threshold}):t("yearBefore",{year:threshold}),w=>yearOf(w)===null?null:(askAfter?yearOf(w)>=threshold:yearOf(w)<threshold));
+            add(splitId,"release-period",askAfter?t("yearAfter",{year:threshold}):t("yearBefore",{year:threshold}),w=>yearOf(w)===null?null:(askAfter?yearOf(w)>=threshold:yearOf(w)<=threshold));
           }
         }
       }
