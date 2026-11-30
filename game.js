@@ -137,7 +137,7 @@
   function answerQuestion(w,q){
     const s=q.toLowerCase(),y=yearOf(w);
     const answer=(v)=>v===true?t("answerYes"):v===false?t("answerNo"):t("answerUnknown");
-    const formats=[["TV",/テレビ|tv|tvアニメ|放送作品/],["MOVIE",/劇場|映画|movie/],["OVA",/ova|オリジナルビデオ/],["SPECIAL",/スペシャル|特別番組|special/]];
+    const formats=[["TV",/テレビ|tv|tvアニメ|放送作品|tv series/],["MOVIE",/劇場|映画|movie|theatrical|film/],["OVA",/ova|オリジナルビデオ/],["SPECIAL",/スペシャル|特別番組|special/]];
     for(const [f,re] of formats)if(re.test(s))return answer(w.format?w.format===f:null);
     const decadeMatch=s.match(/(19|20)\d0年代|(19|20)\d{2}年代/);
     if(decadeMatch){const d=Number(decadeMatch[0].match(/\d{4}/)?.[0]||decadeMatch[0].match(/\d{3}/)?.[0]);const decade=decadeMatch[0].includes("年代")?Math.floor(d/10)*10:d;return y===null?t("answerUnknown"):answer(decadeOf(y)===decade);}
