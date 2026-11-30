@@ -32,6 +32,12 @@ input{width:110px;padding:9px;border:1px solid #d9dfe8;border-radius:8px}
 <div class="row"><button id="sync" class="primary">次の50件を同期</button><button id="resetOffset" class="logout">先頭から再開</button></div>
 <p class="warning">連続実行は避けてください。データ提供元のサーバー負荷と利用条件を尊重し、取得結果を確認しながら進めます。</p>
 </section>
+<section class="card" id="wikidataCard" hidden>
+<h2>Wikidata作品情報の補完</h2>
+<p class="muted">MADB IDと一致するWikidata項目を検索し、英語タイトル・公式サイト・公開日・話数などの不足情報を補完します。1回あたり最大25作品です。</p>
+<div class="row"><button id="wikidataSync" class="primary">次の25作品を補完</button><button id="resetWikidataOffset" class="logout">先頭から再開</button></div>
+<p class="warning">タイトルだけで作品を統合しません。Wikidata画像はライセンス確認前のため、作品画像として自動公開しません。</p>
+</section>
 <section class="card"><h2>実行結果</h2><div id="result" class="status">まだ同期していません。</div></section>
 </main>
 <script type="module">
@@ -39,6 +45,7 @@ import { supabase } from "./supabase-client.js";
 const $ = (id) => document.getElementById(id);
 let currentUser = null;
 let offset = Number(sessionStorage.getItem("aniguess_madb_offset") || 0);
+let wikidataOffset = Number(sessionStorage.getItem("aniguess_wikidata_offset") || 0);
 async function checkAccess() {
   const { data: { session } } = await supabase.auth.getSession();
   if (!session) { location.href = "auth.html"; return; }
@@ -51,6 +58,7 @@ async function checkAccess() {
   }
   $("account").textContent = "ログイン中: " + currentUser.email + "\n表示名: " + (profile?.display_name || "未設定") + "\n管理者権限: " + (profile?.is_admin ? "あり" : "なし");
   $("syncCard").hidden = !profile?.is_admin;
+  $("wikidataCard").hidden = !profile?.is_admin;
   if (!profile?.is_admin) {
     $("result").textContent = "このアカウントには管理者権限がありません。一般ユーザーとしてログインできています。";
   }
@@ -85,6 +93,36 @@ $("resetOffset").addEventListener("click", () => {
   $("sync").disabled = false;
   $("sync").textContent = "先頭から同期";
   $("result").textContent = "取得位置を先頭に戻しました。";
+});
+$("wikidataSync").addEventListener("click", async () => {
+  $("wikidataSync").disabled = true;
+  $("result").textContent = "Wikidataと照合中です…";
+  try {
+    const { data, error } = await supabase.functions.invoke("sync-wikidata-enrichment", {
+      body: { offset: wikidataOffset, limit: 25 }
+    });
+    if (error) throw error;
+    $("result").textContent = JSON.stringify(data, null, 2);
+    if (data?.next_offset !== null && data?.next_offset !== undefined) {
+      wikidataOffset = data.next_offset;
+      sessionStorage.setItem("aniguess_wikidata_offset", String(wikidataOffset));
+      $("wikidataSync").textContent = "次の25作品を補完（offset " + wikidataOffset + "）";
+    } else {
+      $("wikidataSync").textContent = "照合完了";
+      $("wikidataSync").disabled = true;
+    }
+  } catch (error) {
+    $("result").textContent = "Wikidata補完に失敗しました: " + (error.message || String(error));
+  } finally {
+    if ($("wikidataSync").textContent !== "照合完了") $("wikidataSync").disabled = false;
+  }
+});
+$("resetWikidataOffset").addEventListener("click", () => {
+  wikidataOffset = 0;
+  sessionStorage.setItem("aniguess_wikidata_offset", "0");
+  $("wikidataSync").disabled = false;
+  $("wikidataSync").textContent = "先頭から補完";
+  $("result").textContent = "Wikidataの取得位置を先頭に戻しました。";
 });
 $("logout").addEventListener("click", async () => {
   await supabase.auth.signOut({ scope: "local" });
