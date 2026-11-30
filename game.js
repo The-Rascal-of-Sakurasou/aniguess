@@ -91,7 +91,7 @@
   }
   function showError(message){$("game-panel").innerHTML='<p class="message" role="alert">'+esc(message)+'</p><button class="action secondary" id="retry">'+(lang==="ja"?"再読み込み":"Reload")+'</button>';$("retry").onclick=()=>location.reload();}
   function renderAkinator(works){
-    let candidates=[...works],asked=new Set(),usedFamilies=new Set(),questionCount=0,guessCount=0,chatHistory=[];
+    let candidates=[...works],asked=new Set(),usedFamilies=new Set(),questionCount=0,chatHistory=[];
     const featureList=(pool)=>{
       const features=[];
       const add=(id,family,text,test)=>{
@@ -121,7 +121,7 @@
       const episodeThresholds=[...new Set([0.25,0.5,0.75].map(p=>episodeValues[Math.min(episodeValues.length-1,Math.floor((episodeValues.length-1)*p))]).filter(Boolean))];
       for(const threshold of episodeThresholds){
         add("episodes-at-most:"+threshold,"work-length",t("episodesAtMost",{n:threshold}),w=>w.episodes==null?null:Number(w.episodes)<=threshold);
-        add("episodes-at-least:"+threshold,"episode-count",t("episodesAtLeast",{n:threshold}),w=>w.episodes==null?null:Number(w.episodes)>=threshold);
+        add("episodes-at-least:"+threshold,"work-length",t("episodesAtLeast",{n:threshold}),w=>w.episodes==null?null:Number(w.episodes)>=threshold);
       }
       const statuses=[...new Set(pool.map(w=>w.status).filter(Boolean))];
       for(const status of statuses)add("status:"+status,"release-period",lang==="ja"?"作品の公開・放送状態は「"+status+"」ですか？":"Is its release status "+status+"?",w=>w.status? w.status===status:null);
@@ -188,7 +188,6 @@
       $("game-panel").innerHTML=chatHeader(t("modeAkinator"))+'<div class="chat-stream">'+botMessage(t("guessed"))+userMessage('<strong>'+esc(w.title_ja)+'</strong><span class="chat-meta">'+esc(meta(w))+'</span>')+'<div class="candidate-image chat-image" id="candidate-image"></div></div><div class="chat-controls"><div class="chat-answer-list"><button class="action" id="correct">'+t("correct")+'</button><button class="action secondary" id="wrong">'+t("incorrect")+'</button></div></div>';
       $("correct").onclick=()=>{$("game-panel").innerHTML=chatHeader(t("modeAkinator"))+'<div class="chat-stream">'+botMessage(t("correct"))+'</div><div class="chat-controls"><button class="action" id="again">'+t("restart")+'</button></div>';$("again").onclick=()=>location.reload();};
       $("wrong").onclick=()=>{
-        guessCount++;
         candidates=candidates.filter(x=>x.id!==w.id);
         render();
       };
